@@ -1,6 +1,9 @@
-﻿@{
+﻿@model KROTraining.Models.ReportesEstadisticasViewModel
+@using System.Globalization
+@{
     ViewData["Title"] = "Reportes Estadísticos";
     var esAdmin = User.IsInRole("ADMINISTRADOR");
+    var es = CultureInfo.GetCultureInfo("es-ES");
 }
 
 @if (!esAdmin)
@@ -27,6 +30,8 @@ else
     </p>
 
 
+    <form method="get" asp-controller="Reportes" asp-action="Estadisticas">
+
     <div class="kro-card">
 
         <div class="kro-card-title">
@@ -44,8 +49,9 @@ else
 
                 <input type="date"
                        id="fechaInicial"
+                       name="ini"
                        class="kro-form-control"
-                       value="2026-08-01" />
+                       value="@Model.Inicio.ToString("yyyy-MM-dd")" />
 
             </div>
 
@@ -58,8 +64,9 @@ else
 
                 <input type="date"
                        id="fechaFinal"
+                       name="fin"
                        class="kro-form-control"
-                       value="2026-08-17" />
+                       value="@Model.Fin.ToString("yyyy-MM-dd")" />
 
             </div>
 
@@ -87,6 +94,11 @@ else
 
         <div class="kro-actions">
 
+            <button type="submit"
+                    class="kro-btn kro-btn-outline">
+                Actualizar estadísticas
+            </button>
+
             <button type="button"
                     id="btnGenerar"
                     class="kro-btn kro-btn-primary">
@@ -96,6 +108,8 @@ else
         </div>
 
     </div>
+
+    </form>
 
 
     <div class="kro-stat-grid">
@@ -107,7 +121,7 @@ else
             </h3>
 
             <strong>
-                486
+                @Model.TotalAsistencias.ToString("N0", es)
             </strong>
 
         </div>
@@ -120,7 +134,7 @@ else
             </h3>
 
             <strong>
-                186
+                @Model.MembresiasActivas.ToString("N0", es)
             </strong>
 
         </div>
@@ -133,7 +147,7 @@ else
             </h3>
 
             <strong>
-                32
+                @Model.NuevasMembresias.ToString("N0", es)
             </strong>
 
         </div>
@@ -146,7 +160,7 @@ else
             </h3>
 
             <strong>
-                248
+                @Model.ClientesActivos.ToString("N0", es)
             </strong>
 
         </div>
@@ -180,120 +194,49 @@ else
 
                 <tbody>
 
-                    <tr>
+                    @foreach (var semana in Model.Semanas)
+                    {
+                        <tr>
 
-                        <td>
-                            Semana 1
-                        </td>
+                            <td>
+                                @semana.Etiqueta
+                            </td>
 
-                        <td>
-                            118
-                        </td>
+                            <td>
+                                @semana.Asistencias.ToString("N0", es)
+                            </td>
 
-                        <td>
-                            238
-                        </td>
+                            <td>
+                                @semana.ClientesActivos.ToString("N0", es)
+                            </td>
 
-                        <td>
-                            23,6
-                        </td>
+                            <td>
+                                @semana.PromedioDiario.ToString("N1", es)
+                            </td>
 
-                        <td>
+                            <td>
+                                @if (semana.Variacion is double v)
+                                {
+                                    var redondeada = Math.Round(v);
+                                    <span class="kro-badge @(redondeada >= 0 ? "kro-badge-green" : "kro-badge-gray")">
+                                        @(redondeada > 0 ? "+" : "")@redondeada.ToString("0", es)%
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="kro-badge kro-badge-gray">—</span>
+                                }
+                            </td>
 
-                            <span class="kro-badge kro-badge-green">
-                                +8%
-                            </span>
+                        </tr>
+                    }
 
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            Semana 2
-                        </td>
-
-                        <td>
-                            126
-                        </td>
-
-                        <td>
-                            242
-                        </td>
-
-                        <td>
-                            25,2
-                        </td>
-
-                        <td>
-
-                            <span class="kro-badge kro-badge-green">
-                                +6%
-                            </span>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            Semana 3
-                        </td>
-
-                        <td>
-                            121
-                        </td>
-
-                        <td>
-                            245
-                        </td>
-
-                        <td>
-                            24,2
-                        </td>
-
-                        <td>
-
-                            <span class="kro-badge kro-badge-gray">
-                                -2%
-                            </span>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            Semana 4
-                        </td>
-
-                        <td>
-                            121
-                        </td>
-
-                        <td>
-                            248
-                        </td>
-
-                        <td>
-                            24,2
-                        </td>
-
-                        <td>
-
-                            <span class="kro-badge kro-badge-green">
-                                +3%
-                            </span>
-
-                        </td>
-
-                    </tr>
+                    @if (!Model.Semanas.Any())
+                    {
+                        <tr>
+                            <td colspan="5">Sin datos en el periodo seleccionado.</td>
+                        </tr>
+                    }
 
                 </tbody>
 
@@ -333,7 +276,7 @@ else
                 </label>
 
                 <div style="font-size:28px; font-weight:700;">
-                    24,3 por día
+                    @Model.PromedioAsistencia.ToString("N1", es) por día
                 </div>
 
             </div>

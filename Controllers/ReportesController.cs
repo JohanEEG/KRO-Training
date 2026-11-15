@@ -1,9 +1,19 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using KROTraining.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace KRO_Training_Performance.Controllers
 {
     public class ReportesController : Controller
     {
+        private readonly KroTrainingContext _context;
+
+        public ReportesController(KroTrainingContext context)
+        {
+            _context = context;
+        }
+
         public IActionResult Index()
         {
             return View();
@@ -14,9 +24,81 @@ namespace KRO_Training_Performance.Controllers
             return View();
         }
 
-        public IActionResult Estadisticas()
+        // Solo administrador. ini/fin vienen del formulario (yyyy-MM-dd); por defecto, mes actual hasta hoy.
+        [Authorize(Roles = "ADMINISTRADOR")]
+        public async Task<IActionResult> Estadisticas(DateOnly? ini, DateOnly? fin)
         {
-            return View();
+            var hoy = DateOnly.FromDateTime(DateTime.Today);
+            var inicio = ini ?? new DateOnly(hoy.Year, hoy.Month, 1);
+            var final = fin ?? hoy;
+
+            if (inicio > final)
+            {
+                (inicio, final) = (final, inicio);
+            }
+
+            // Asistencias del periodo (una fila por ingreso registrado)
+            var asistencias = await _context.Asistencia
+                .AsNoTracking()
+                .Where(a => a.Fecha >= inicio && a.Fecha <= final)
+                .Select(a => new { a.ClienteId, a.Fecha })
+                .ToListAsync();
+
+            var vm = new ReportesEstadisticasViewModel
+            {
+                Inicio = inicio,
+                Fin = final,
+                TotalAsistencias = asistencias.Count
+            };
+
+            // Membresías vigentes hoy (mismo criterio que el control de ingreso: ACTIVA y no vencida)
+            vm.MembresiasActivas = await _context.Membresia
+                .AsNoTracking()
+                .CountAsync(m => m.Estado == "ACTIVA" && m.FechaFin >= hoy);
+
+            // Membresías iniciadas dentro del periodo
+            vm.NuevasMembresias = await _context.Membresia
+                .AsNoTracking()
+                .CountAsync(m => m.FechaInicio >= inicio && m.FechaInicio <= final);
+
+            // Clientes con usuario activo
+            vm.ClientesActivos = await _context.Clientes
+                .AsNoTracking()
+                .CountAsync(c => c.Usuario.Estado == "ACTIVO");
+
+            int diasPeriodo = final.DayNumber - inicio.DayNumber + 1;
+            vm.PromedioAsistencia = diasPeriodo > 0 ? (double)vm.TotalAsistencias / diasPeriodo : 0;
+
+            // Resumen por semanas consecutivas (7 días) dentro del periodo
+            int semanas = (diasPeriodo + 6) / 7;
+            int? anterior = null;
+
+            for (int i = 0; i < semanas; i++)
+            {
+                var sIni = inicio.AddDays(i * 7);
+                var sFinCandidato = sIni.AddDays(6);
+                var sFin = sFinCandidato > final ? final : sFinCandidato;
+                int diasSemana = sFin.DayNumber - sIni.DayNumber + 1;
+
+                var delSemana = asistencias
+                    .Where(a => a.Fecha >= sIni && a.Fecha <= sFin)
+                    .ToList();
+
+                int total = delSemana.Count;
+
+                vm.Semanas.Add(new FilaSemanaViewModel
+                {
+                    Etiqueta = $"Semana {i + 1}",
+                    Asistencias = total,
+                    ClientesActivos = delSemana.Select(a => a.ClienteId).Distinct().Count(),
+                    PromedioDiario = (double)total / diasSemana,
+                    Variacion = anterior is > 0 ? (total - anterior) * 100.0 / anterior : null
+                });
+
+                anterior = total;
+            }
+
+            return View(vm);
         }
 
         public IActionResult Exportar()

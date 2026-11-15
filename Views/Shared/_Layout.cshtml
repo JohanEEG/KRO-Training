@@ -84,6 +84,79 @@
                 flex-wrap: wrap;
                 gap: 10px;
             }
+
+            /* Logo del menú como enlace al inicio */
+            .kro-logo-link {
+                display: block;
+                text-decoration: none;
+                cursor: pointer;
+            }
+
+            /* Menú desplegable del icono de perfil */
+            .kro-user-menu {
+                position: relative;
+            }
+
+            .kro-user-toggle {
+                border: none;
+                padding: 0;
+                cursor: pointer;
+                font-size: 16px;
+            }
+
+            .kro-user-toggle:focus-visible {
+                outline: 2px solid var(--kro-red, #dc2626);
+                outline-offset: 2px;
+            }
+
+            .kro-user-dropdown[hidden] {
+                display: none;
+            }
+
+            .kro-user-dropdown {
+                position: absolute;
+                top: calc(100% + 10px);
+                right: 0;
+                min-width: 200px;
+                background: #fff;
+                border: 1px solid #eee;
+                border-radius: 8px;
+                box-shadow: 0 6px 18px rgba(28, 28, 28, 0.15);
+                padding: 6px;
+                z-index: 1100;
+            }
+
+            .kro-user-dropdown-form {
+                margin: 0;
+            }
+
+            .kro-user-dropdown-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                width: 100%;
+                padding: 10px 12px;
+                border: none;
+                background: none;
+                border-radius: 6px;
+                color: #1c1c1c;
+                font-family: inherit;
+                font-size: 14px;
+                text-align: left;
+                text-decoration: none;
+                cursor: pointer;
+                box-sizing: border-box;
+            }
+
+            .kro-user-dropdown-item:hover,
+            .kro-user-dropdown-item:focus-visible {
+                background-color: #f3f4f6;
+                outline: none;
+            }
+
+            .kro-user-dropdown-logout {
+                color: #dc2626;
+            }
     </style>
 </head>
 <body>
@@ -97,10 +170,10 @@
         <aside class="kro-sidebar">
 
             <!-- LOGO -->
-            <div class="kro-logo">
+            <a href="/Home/Index" class="kro-logo kro-logo-link" title="Ir al inicio" aria-label="Ir al inicio">
                 <h1>KR<span>Ò</span></h1>
                 <small>TRAINING</small>
-            </div>
+            </a>
 
             <!-- PRINCIPAL (Todos los roles) -->
             <div class="kro-menu-title">
@@ -354,38 +427,6 @@
                 </ul>
             }
 
-            <!-- =====================================================
-                 CUENTA
-                 ===================================================== -->
-
-            <div class="kro-menu-title">
-                Cuenta
-            </div>
-
-            <ul class="kro-menu">
-                <li>
-                    <a href="/Cuenta/Perfil">
-                        ⚙️
-                        <span>Mi perfil</span>
-                    </a>
-                </li>
-
-                <li>
-                    <form asp-controller="Cuenta"
-                          asp-action="Logout"
-                          method="post"
-                          id="logoutForm"
-                          style="display: inline;">
-
-                        <button type="submit"
-                                style="background: none; border: none; color: inherit; width: 100%; text-align: left; padding: 10px 15px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-family: inherit; font-size: inherit;">
-                            🚪
-                            <span>Cerrar sesión</span>
-                        </button>
-                    </form>
-                </li>
-            </ul>
-
         </aside>
 
         <!-- =====================================================
@@ -408,8 +449,32 @@
                         <small>@rolVisible</small>
                     </div>
 
-                    <div class="kro-user-icon">
-                        👤
+                    <div class="kro-user-menu" id="kroUserMenu">
+                        <button type="button"
+                                class="kro-user-icon kro-user-toggle"
+                                id="kroUserToggle"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                aria-controls="kroUserDropdown"
+                                title="Mi cuenta">
+                            👤
+                        </button>
+
+                        <div class="kro-user-dropdown" id="kroUserDropdown" role="menu" hidden>
+                            <a href="/Cuenta/Perfil" class="kro-user-dropdown-item" role="menuitem">
+                                ⚙️ <span>Mi perfil</span>
+                            </a>
+
+                            <form asp-controller="Cuenta"
+                                  asp-action="Logout"
+                                  method="post"
+                                  id="logoutForm"
+                                  class="kro-user-dropdown-form">
+                                <button type="submit" class="kro-user-dropdown-item kro-user-dropdown-logout" role="menuitem">
+                                    🚪 <span>Cerrar sesión</span>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
 
@@ -468,6 +533,41 @@
                     btnConfirmarLogout.addEventListener('click', function () {
                         if (formTarget) {
                             formTarget.submit(); // Envía el formulario formalmente
+                        }
+                    });
+                }
+
+                // Menú desplegable del icono de perfil
+                const userToggle = document.getElementById('kroUserToggle');
+                const userDropdown = document.getElementById('kroUserDropdown');
+                const userMenu = document.getElementById('kroUserMenu');
+
+                function cerrarMenuUsuario() {
+                    if (userDropdown) userDropdown.setAttribute('hidden', 'true');
+                    if (userToggle) userToggle.setAttribute('aria-expanded', 'false');
+                }
+
+                if (userToggle && userDropdown) {
+                    userToggle.addEventListener('click', function (event) {
+                        event.stopPropagation();
+                        const abierto = userDropdown.hasAttribute('hidden') === false;
+                        if (abierto) {
+                            cerrarMenuUsuario();
+                        } else {
+                            userDropdown.removeAttribute('hidden');
+                            userToggle.setAttribute('aria-expanded', 'true');
+                        }
+                    });
+
+                    document.addEventListener('click', function (event) {
+                        if (userMenu && !userMenu.contains(event.target)) {
+                            cerrarMenuUsuario();
+                        }
+                    });
+
+                    document.addEventListener('keydown', function (event) {
+                        if (event.key === 'Escape') {
+                            cerrarMenuUsuario();
                         }
                     });
                 }
