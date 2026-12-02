@@ -1,5 +1,16 @@
-﻿@{
+﻿@model KROTraining.Models.RiesgoDesercionViewModel
+@using System.Globalization
+@{
     ViewData["Title"] = "Clientes en Riesgo de Deserción";
+    var es = CultureInfo.GetCultureInfo("es-CR");
+    var niveles = new[] { ("TODOS", "Todos los niveles"), ("ALTO", "Alto"), ("MEDIO", "Medio"), ("BAJO", "Bajo") };
+    var opcionesValidacion = new[]
+    {
+        ("CONFIRMADA", "Confirmada"),
+        ("DESERTO", "Desertó"),
+        ("RETENIDO", "Retenido"),
+        ("FALSO_POSITIVO", "Falso positivo")
+    };
 }
 
 <div class="kro-page-title">
@@ -7,286 +18,270 @@
 </div>
 
 <p class="kro-page-subtitle">
-    Consulte los clientes identificados con riesgo de abandonar el gimnasio para tomar acciones preventivas.
+    Revise predicciones de deserción, valide resultados reales y consulte la precisión del modelo.
 </p>
 
-
-<div class="kro-card">
-
-    <div class="kro-card-title">
-        Parámetros de consulta
+@if (TempData["ExitoDesercion"] is string exitoMsg)
+{
+    <div role="status" class="kro-alert-exito">
+        @exitoMsg
     </div>
+}
 
+@if (TempData["ErrorDesercion"] is string errorMsg)
+{
+    <div role="alert"
+         class="kro-alert-exito"
+         style="background:#FEF2F2; color:#991B1B; border-left-color:#DC2626;">
+        @errorMsg
+    </div>
+}
 
-    <div class="kro-form-grid">
-
-        <div class="kro-form-group">
-
-            <label class="kro-form-label">
-                Fecha inicial
-            </label>
-
-            <input type="date"
-                   class="kro-form-control" />
-
+<form method="get" asp-controller="Reportes" asp-action="Desercion">
+    <div class="kro-card">
+        <div class="kro-card-title">
+            Parámetros de consulta (HU-51)
         </div>
 
+        <div class="kro-form-grid">
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="fechaInicial">
+                    Fecha inicial
+                </label>
+                <input type="date"
+                       id="fechaInicial"
+                       name="ini"
+                       class="kro-form-control"
+                       value="@Model.Inicio.ToString("yyyy-MM-dd")" />
+            </div>
 
-        <div class="kro-form-group">
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="fechaFinal">
+                    Fecha final
+                </label>
+                <input type="date"
+                       id="fechaFinal"
+                       name="fin"
+                       class="kro-form-control"
+                       value="@Model.Fin.ToString("yyyy-MM-dd")" />
+            </div>
 
-            <label class="kro-form-label">
-                Fecha final
-            </label>
-
-            <input type="date"
-                   class="kro-form-control" />
-
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="nivelRiesgo">
+                    Nivel de riesgo
+                </label>
+                <select id="nivelRiesgo" name="nivelRiesgo" class="kro-form-control">
+                    @foreach (var (valor, etiqueta) in niveles)
+                    {
+                        if (string.Equals(valor, Model.NivelRiesgo, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <option value="@valor" selected>@etiqueta</option>
+                        }
+                        else
+                        {
+                            <option value="@valor">@etiqueta</option>
+                        }
+                    }
+                </select>
+            </div>
         </div>
 
-
-        <div class="kro-form-group">
-
-            <label class="kro-form-label">
-                Nivel de riesgo
-            </label>
-
-            <select class="kro-form-control">
-
-                <option>Todos los niveles</option>
-                <option>Alto</option>
-                <option>Medio</option>
-                <option>Bajo</option>
-
-            </select>
-
+        <div class="kro-actions">
+            <button type="submit" class="kro-btn kro-btn-primary">
+                Consultar predicciones
+            </button>
         </div>
-
     </div>
-
-
-    <div class="kro-actions">
-
-        <button type="button"
-                class="kro-btn kro-btn-primary"
-                onclick="alert('Reporte generado correctamente.');">
-            Generar reporte
-        </button>
-
-    </div>
-
-</div>
-
+</form>
 
 <div class="kro-stat-grid">
-
     <div class="kro-stat-card">
-
-        <h3>
-            CLIENTES EN RIESGO
-        </h3>
-
-        <strong>
-            12
-        </strong>
-
+        <h3>CLIENTES EN RIESGO</h3>
+        <strong>@Model.TotalEnRiesgo.ToString("N0", es)</strong>
     </div>
 
-
     <div class="kro-stat-card">
-
-        <h3>
-            RIESGO ALTO
-        </h3>
-
-        <strong>
-            5
-        </strong>
-
+        <h3>RIESGO ALTO</h3>
+        <strong>@Model.RiesgoAlto.ToString("N0", es)</strong>
     </div>
 
-
     <div class="kro-stat-card">
-
-        <h3>
-            RIESGO MEDIO
-        </h3>
-
-        <strong>
-            4
-        </strong>
-
+        <h3>RIESGO MEDIO</h3>
+        <strong>@Model.RiesgoMedio.ToString("N0", es)</strong>
     </div>
 
-
     <div class="kro-stat-card">
-
-        <h3>
-            RIESGO BAJO
-        </h3>
-
-        <strong>
-            3
-        </strong>
-
+        <h3>RIESGO BAJO</h3>
+        <strong>@Model.RiesgoBajo.ToString("N0", es)</strong>
     </div>
-
 </div>
 
-
+<!-- =====================================================
+     HU-53: PRECISIÓN Y RENDIMIENTO DEL MODELO
+     ===================================================== -->
 <div class="kro-card">
-
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <div class="kro-card-title" style="margin:0;">
-            Clientes identificados en riesgo
+            Precisión del modelo de deserción (HU-53)
+        </div>
+        <span class="kro-badge kro-badge-gray">
+            Cobertura de validación: @Model.CoberturaValidacionPorcentaje.ToString("N1", es)% (@Model.TotalValidadas / @Model.TotalPredicciones)
+        </span>
+    </div>
+
+    <div class="kro-form-grid">
+        <div class="kro-form-group">
+            <label class="kro-form-label">Precisión validada</label>
+            <div style="font-size:28px; font-weight:700;">
+                @(Model.PrecisionModeloPorcentaje.HasValue
+                    ? $"{Model.PrecisionModeloPorcentaje.Value.ToString("N1", es)}%"
+                    : "Sin validar")
+            </div>
+            <div style="margin-top:8px; height:8px; width:100%; background:#E5E7EB; border-radius:999px; overflow:hidden;">
+                @{
+                    var anchoBarra = Model.PrecisionModeloPorcentaje.HasValue
+                        ? Math.Clamp(Model.PrecisionModeloPorcentaje.Value, 0, 100).ToString("0.##", CultureInfo.InvariantCulture)
+                        : "0";
+                }
+                <div style="height:100%; width:@(anchoBarra)%; background:#16A34A; transition:width .25s ease;"></div>
+            </div>
+        </div>
+
+        <div class="kro-form-group">
+            <label class="kro-form-label">Confiabilidad promedio del modelo</label>
+            <div style="font-size:28px; font-weight:700;">
+                @Model.ConfiabilidadPromedio.ToString("N1", es)%
+            </div>
+            <small style="color:#6B7280;">
+                Promedio de confiabilidad en @Model.TotalPredicciones predicciones del periodo
+            </small>
+        </div>
+
+        <div class="kro-form-group">
+            <label class="kro-form-label">Desglose de auditoría</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                <span class="kro-badge kro-badge-green">Aciertos: @Model.ValidacionesAcertadas</span>
+                <span class="kro-badge kro-badge-gray">Retenidos: @Model.RetenidosConSeguimiento</span>
+                <span class="kro-badge kro-badge-gray">Falsos positivos: @Model.FalsosPositivos</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================
+     HU-51 & HU-52: REVISIÓN Y VALIDACIÓN DE PREDICCIONES
+     ===================================================== -->
+<div class="kro-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
+        <div class="kro-card-title" style="margin:0;">
+            Predicciones registradas (@Model.Predicciones.Count)
         </div>
 
         <span class="kro-badge kro-badge-red">
-            5 requieren atención
+            @Model.RiesgoAlto en riesgo alto
         </span>
-
     </div>
 
-
     <div class="kro-table-container">
-
         <table class="kro-table">
-
             <thead>
-
                 <tr>
                     <th>Cliente</th>
                     <th>Última asistencia</th>
-                    <th>Asistencias recientes</th>
+                    <th>Asistencias en rango</th>
                     <th>Riesgo</th>
+                    <th>Confiabilidad</th>
                     <th>Recomendación</th>
+                    <th>Validación (HU-52)</th>
                 </tr>
-
             </thead>
-
-
             <tbody>
+                @foreach (var item in Model.Predicciones)
+                {
+                    var claseRiesgo = item.NivelRiesgo switch
+                    {
+                        "ALTO" => "kro-badge-red",
+                        "MEDIO" => "kro-badge-gray",
+                        _ => "kro-badge-green"
+                    };
 
-                <tr>
+                    <tr>
+                        <td>
+                            <strong>@item.NombreCliente</strong>
+                            <div style="font-size:12px; color:#6B7280;">
+                                Predicción: @item.FechaPrediccion.ToString("dd/MM/yyyy", es)
+                            </div>
+                        </td>
 
-                    <td>
-                        Juan Pérez
-                    </td>
+                        <td>
+                            @(item.UltimaAsistencia.HasValue
+                                ? item.UltimaAsistencia.Value.ToString("dd/MM/yyyy", es)
+                                : "Sin registro")
+                        </td>
 
-                    <td>
-                        05/08/2026
-                    </td>
+                        <td>@item.AsistenciasRecientes.ToString("N0", es)</td>
 
-                    <td>
-                        2
-                    </td>
+                        <td>
+                            <span class="kro-badge @claseRiesgo">
+                                @item.NivelRiesgo
+                            </span>
+                        </td>
 
-                    <td>
+                        <td>@item.Confiabilidad.ToString("N1", es)%</td>
 
-                        <span class="kro-badge kro-badge-red">
-                            Alto
-                        </span>
+                        <td>@item.Recomendacion</td>
 
-                    </td>
+                        <td>
+                            @if (item.EstaValidada && !string.IsNullOrWhiteSpace(item.ResultadoValidacion))
+                            {
+                                <div style="margin-bottom:6px;">
+                                    <span class="kro-badge kro-badge-green">
+                                        @item.ResultadoValidacion
+                                    </span>
+                                </div>
+                            }
 
-                    <td>
-                        Contactar al cliente
-                    </td>
+                            <form method="post"
+                                  asp-controller="Reportes"
+                                  asp-action="ValidarPrediccion"
+                                  style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="prediccionId" value="@item.PrediccionId" />
+                                <input type="hidden" name="ini" value="@Model.Inicio.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="fin" value="@Model.Fin.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="nivelRiesgo" value="@Model.NivelRiesgo" />
 
-                </tr>
+                                <select name="resultado" class="kro-form-control" style="min-width:135px; padding:6px 8px;">
+                                    @foreach (var (cod, texto) in opcionesValidacion)
+                                    {
+                                        if (string.Equals(cod, item.ResultadoValidacion, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <option value="@cod" selected>@texto</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@cod">@texto</option>
+                                        }
+                                    }
+                                </select>
 
+                                <button type="submit" class="kro-btn kro-btn-outline" style="padding:6px 10px;">
+                                    @(item.EstaValidada ? "Actualizar" : "Validar")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
 
-                <tr>
-
-                    <td>
-                        María Rodríguez
-                    </td>
-
-                    <td>
-                        08/08/2026
-                    </td>
-
-                    <td>
-                        3
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-red">
-                            Alto
-                        </span>
-
-                    </td>
-
-                    <td>
-                        Ofrecer seguimiento personalizado
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        Carlos Vargas
-                    </td>
-
-                    <td>
-                        10/08/2026
-                    </td>
-
-                    <td>
-                        5
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-gray">
-                            Medio
-                        </span>
-
-                    </td>
-
-                    <td>
-                        Enviar recordatorio
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        Ana González
-                    </td>
-
-                    <td>
-                        12/08/2026
-                    </td>
-
-                    <td>
-                        7
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-gray">
-                            Bajo
-                        </span>
-
-                    </td>
-
-                    <td>
-                        Mantener seguimiento
-                    </td>
-
-                </tr>
-
+                @if (!Model.Predicciones.Any())
+                {
+                    <tr>
+                        <td colspan="7">
+                            No hay predicciones de deserción registradas para los filtros seleccionados.
+                        </td>
+                    </tr>
+                }
             </tbody>
-
         </table>
-
     </div>
-
 </div>
-```

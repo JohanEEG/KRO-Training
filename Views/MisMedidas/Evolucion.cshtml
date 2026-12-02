@@ -11,51 +11,58 @@
     Consulte cómo cambian su peso y sus medidas corporales.
 </p>
 
-<a asp-controller="MisMedidas"
-   asp-action="Registrar"
-   class="kro-btn kro-btn-primary"
-   style="margin-bottom:20px;">
-    Registrar medidas
-</a>
-
 <div class="kro-card">
     @if (Model.Registros.Count == 0)
     {
-        <p role="status">
+        <p role="status" style="margin:0 0 18px; line-height:1.55;">
             Todavía no tiene medidas registradas.
             Registre sus primeras medidas para comenzar.
         </p>
+
+        <a asp-controller="MisMedidas"
+           asp-action="Registrar"
+           class="kro-btn kro-btn-primary">
+            Registrar medidas
+        </a>
     }
     else
     {
-        <label for="medidaSeleccionada" class="kro-form-label">
-            Medida que desea consultar
-        </label>
+        <div class="kro-evolucion-toolbar">
+            <div class="kro-evolucion-selector">
+                <label for="medidaSeleccionada" class="kro-form-label">
+                    Medida que desea consultar
+                </label>
 
-        <select id="medidaSeleccionada"
-                class="kro-form-control"
-                style="max-width:320px;">
-            <option value="Peso">Peso (kg)</option>
-            <option value="Estatura">Estatura (m)</option>
-            <option value="Cintura">Cintura (cm)</option>
-            <option value="Cadera">Cadera (cm)</option>
-            <option value="Brazo">Brazo (cm)</option>
-        </select>
+                <select id="medidaSeleccionada" class="kro-form-control">
+                    <option value="Peso">Peso (kg)</option>
+                    <option value="Estatura">Estatura (m)</option>
+                    <option value="Cintura">Cintura (cm)</option>
+                    <option value="Cadera">Cadera (cm)</option>
+                    <option value="Brazo">Brazo (cm)</option>
+                </select>
+            </div>
+
+            <a asp-controller="MisMedidas"
+               asp-action="Registrar"
+               class="kro-btn kro-btn-outline">
+                Registrar medidas
+            </a>
+        </div>
 
         <p id="estadoGrafico"
            role="status"
            aria-live="polite"
-           style="margin-top:16px;"></p>
+           style="margin-top:8px; margin-bottom:16px; line-height:1.5;"></p>
 
         <div id="contenedorGrafico" hidden>
             <svg id="graficoEvolucion"
-                 viewBox="0 0 900 360"
+                 viewBox="0 0 900 350"
                  role="img"
                  aria-label="Gráfico de evolución"
                  style="display:block; width:100%; height:auto;">
             </svg>
 
-            <p style="color:#6B7280;">
+            <p class="kro-evolucion-nota">
                 Eje horizontal: fecha del registro.
                 Los valores también se muestran en la tabla.
                 Las medidas no registradas se omiten.
@@ -75,7 +82,9 @@
         </div>
 
         <noscript>
-            Active JavaScript para visualizar el gráfico y los valores.
+            <p style="margin-top:12px;">
+                Active JavaScript para visualizar el gráfico y los valores.
+            </p>
         </noscript>
     }
 </div>
@@ -178,7 +187,7 @@
                 const izquierda = 85;
                 const derecha = 865;
                 const arriba = 25;
-                const abajo = 290;
+                const abajo = 285;
 
                 let minimo = Infinity;
                 let maximo = -Infinity;
@@ -217,7 +226,7 @@
                         x: izquierda - 10,
                         y: posicion + 5,
                         "text-anchor": "end",
-                        "font-size": 14,
+                        "font-size": 13,
                         fill: "#4B5563"
                     }, numero.format(valor));
                 }
@@ -248,13 +257,15 @@
                 elemento("text", {
                     x: izquierda, y: 325,
                     "text-anchor": "start",
-                    "font-size": 14
+                    "font-size": 13,
+                    fill: "#374151"
                 }, fechaCompleta(puntos[0].fecha));
 
                 elemento("text", {
-                    x: derecha, y: 350,
+                    x: derecha, y: 325,
                     "text-anchor": "end",
-                    "font-size": 14
+                    "font-size": 13,
+                    fill: "#374151"
                 }, fechaCompleta(puntos[puntos.length - 1].fecha));
             }
 

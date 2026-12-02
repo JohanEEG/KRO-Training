@@ -1,0 +1,90 @@
+﻿@model KROTraining.Models.EditarEvaluacionViewModel
+
+@{
+    ViewData["Title"] = "Editar evaluación física";
+}
+
+<div class="kro-page-title">Editar evaluación física</div>
+
+<p class="kro-page-subtitle">
+    Corrija errores de digitación en la evaluación de <strong>@Model.NombreCliente</strong>
+    (@Model.Fecha.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(Model.Tipo) ? "" : $" · {Model.Tipo}")).
+</p>
+
+<div class="kro-card" style="max-width:850px; margin:0 auto;">
+    <div class="kro-card-title">Datos de la evaluación</div>
+
+    <form asp-controller="SeguimientoFisico"
+          asp-action="EditarEvaluacion"
+          method="post">
+
+        <input type="hidden" asp-for="EvaluacionId" />
+        <input type="hidden" asp-for="ClienteId" />
+
+        <div asp-validation-summary="ModelOnly"
+             role="alert"
+             class="kro-validation-summary">
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Peso" class="kro-form-label">Peso (kg)</label>
+                <input asp-for="Peso"
+                       type="number"
+                       min="1"
+                       max="700"
+                       step="0.01"
+                       class="kro-form-control"
+                       placeholder="Ej. 75.50" />
+                <span asp-validation-for="Peso" class="kro-field-error"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="Estatura" class="kro-form-label">Estatura (m)</label>
+                <input asp-for="Estatura"
+                       type="number"
+                       min="0.30"
+                       max="3.00"
+                       step="0.01"
+                       class="kro-form-control"
+                       placeholder="Ej. 1.78" />
+                <small class="kro-form-help">Ingrese la estatura en metros (máximo dos decimales).</small>
+                <span asp-validation-for="Estatura" class="kro-field-error"></span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Medidas" class="kro-form-label">Medidas corporales</label>
+                <textarea asp-for="Medidas"
+                          rows="3"
+                          class="kro-form-control"
+                          placeholder="Detalle de medidas o notas antropométricas"></textarea>
+                <span asp-validation-for="Medidas" class="kro-field-error"></span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Observaciones" class="kro-form-label">Observaciones</label>
+                <textarea asp-for="Observaciones"
+                          rows="3"
+                          class="kro-form-control"
+                          placeholder="Observaciones de la evaluación"></textarea>
+                <span asp-validation-for="Observaciones" class="kro-field-error"></span>
+            </div>
+        </div>
+
+        <div class="kro-actions" style="margin-top:24px;">
+            <a asp-controller="SeguimientoFisico"
+               asp-action="ProgresoFisico"
+               asp-route-id="@Model.ClienteId"
+               class="kro-btn kro-btn-outline">
+                Cancelar
+            </a>
+            <button type="submit" class="kro-btn kro-btn-primary">
+                Guardar cambios
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

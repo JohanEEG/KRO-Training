@@ -1,5 +1,4 @@
-﻿
-/* =========================================================
+﻿/* =========================================================
    KRÒ TRAINING - ESTILOS GENERALES
    ========================================================= */
 
@@ -21,7 +20,9 @@
     --kro-outline-text: #374151;
 }
 
-* {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
@@ -65,7 +66,6 @@ body {
     z-index: 1000;
     overflow-y: auto;
     overflow-x: hidden;
-    box-sizing: border-box;
     scrollbar-width: thin;
     scrollbar-color: #555555 var(--kro-black);
 }
@@ -150,17 +150,21 @@ body {
         color: #FFFFFF;
         text-decoration: none;
         border-radius: 7px;
-        transition: background-color 0.2s ease;
+        transition: background-color 0.2s ease, transform 0.2s ease;
         font-size: 14px;
+        position: relative;
+        font-weight: 500;
     }
 
         .kro-menu a:hover {
-            background-color: var(--kro-gray);
+            background-color: rgba(255, 255, 255, 0.08);
+            transform: translateX(3px);
         }
 
-        /* Elemento activo: gris neutro, no rojo */
+        /* Elemento activo */
         .kro-menu a.active {
-            background-color: #374151;
+            background-color: rgba(214, 40, 40, 0.16);
+            box-shadow: inset 3px 0 0 var(--kro-red);
             color: #FFFFFF;
             font-weight: 600;
         }
@@ -189,7 +193,19 @@ body {
     align-items: center;
     justify-content: space-between;
     padding: 0 30px;
+    position: relative;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.04);
 }
+
+    .kro-topbar::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: linear-gradient(90deg, var(--kro-red) 0%, transparent 60%);
+    }
 
 .kro-topbar-title {
     font-family: 'Montserrat', 'Poppins', sans-serif;
@@ -212,6 +228,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
+    box-shadow: 0 0 0 3px rgba(214, 40, 40, 0.15);
 }
 
 
@@ -228,11 +245,14 @@ body {
     font-weight: 700;
     font-size: 28px;
     margin-bottom: 8px;
+    color: var(--kro-black);
+    letter-spacing: -0.2px;
 }
 
 .kro-page-subtitle {
     color: #666666;
     margin-bottom: 25px;
+    line-height: 1.5;
 }
 
 
@@ -246,13 +266,21 @@ body {
     padding: 25px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     margin-bottom: 25px;
+    border: 1px solid #EEEEEE;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
+
+    .kro-card:hover {
+        box-shadow: 0 6px 18px rgba(28, 28, 28, 0.08);
+    }
 
 .kro-card-title {
     font-family: 'Montserrat', 'Poppins', sans-serif;
     font-weight: 600;
     font-size: 18px;
     margin-bottom: 20px;
+    color: var(--kro-black);
+    letter-spacing: 0.2px;
 }
 
 
@@ -269,6 +297,7 @@ body {
     font-family: 'Roboto', sans-serif;
     font-weight: 500;
     margin-bottom: 7px;
+    line-height: 1.35;
 }
 
 .kro-form-control {
@@ -283,8 +312,8 @@ body {
 }
 
     .kro-form-control:focus {
-        border-color: var(--kro-primary);
-        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+        border-color: var(--kro-red);
+        box-shadow: 0 0 0 3px rgba(214, 40, 40, 0.12);
     }
 
 .kro-form-grid {
@@ -295,11 +324,105 @@ body {
 
 
 /* =========================================================
+   MEDIDAS CORPORALES (REGISTRO Y EVOLUCIÓN)
+   ========================================================= */
+
+.kro-form-help {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #6B7280;
+}
+
+.kro-field-error {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #B42318;
+    font-weight: 500;
+}
+
+.kro-validation-summary {
+    color: #B42318;
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+    .kro-validation-summary ul {
+        margin: 6px 0 0;
+        padding-left: 20px;
+    }
+
+.kro-medidas-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+    margin: 18px 0 22px;
+}
+
+.kro-medida-item {
+    background-color: #F9FAFB;
+    border: 1px solid var(--kro-border);
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+
+    .kro-medida-item span {
+        display: block;
+        font-size: 12px;
+        color: #6B7280;
+        margin-bottom: 4px;
+    }
+
+    .kro-medida-item strong {
+        font-family: 'Montserrat', 'Poppins', sans-serif;
+        font-size: 16px;
+        color: var(--kro-black);
+    }
+
+.kro-evolucion-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.kro-evolucion-selector {
+    min-width: 240px;
+    max-width: 340px;
+    flex: 1 1 260px;
+}
+
+.kro-evolucion-nota {
+    margin-top: 14px;
+    margin-bottom: 22px;
+    color: #6B7280;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.kro-alert-exito {
+    background-color: #E8F5E9;
+    color: #1B5E20;
+    border-left: 4px solid var(--kro-success);
+    padding: 16px 18px;
+    border-radius: 8px;
+    margin-bottom: 22px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
    BOTONES
    Regla de color:
-   - Azul: acciones principales.
-   - Gris: acciones secundarias y navegación.
-   - Rojo: acciones destructivas.
+- Azul: acciones principales.
+- Gris: acciones secundarias y navegación.
+- Rojo: acciones destructivas.
    ========================================================= */
 
 .kro-btn {
@@ -318,8 +441,15 @@ body {
     font-size: 14px;
     line-height: 1.4;
     text-align: center;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    letter-spacing: 0.2px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
+
+    .kro-btn:hover {
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        transform: translateY(-1px);
+    }
 
     .kro-btn:focus-visible {
         outline: 3px solid rgba(37, 99, 235, 0.3);
@@ -330,6 +460,11 @@ body {
         opacity: 0.6;
         cursor: not-allowed;
     }
+
+        .kro-btn:disabled:hover {
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+            transform: none;
+        }
 
 /* Acciones principales: guardar, crear y adjuntar */
 .kro-btn-primary {
@@ -483,6 +618,7 @@ body {
     .kro-table thead {
         background-color: var(--kro-black);
         color: #FFFFFF;
+        border-bottom: 3px solid var(--kro-red);
     }
 
     .kro-table th {
@@ -499,9 +635,13 @@ body {
         font-size: 14px;
     }
 
-    .kro-table tbody tr:hover {
-        background-color: #F9F9F9;
+    .kro-table tbody tr {
+        transition: background-color 0.15s ease;
     }
+
+        .kro-table tbody tr:hover {
+            background-color: #F9F9F9;
+        }
 
 .kro-table-actions {
     display: flex;
@@ -538,6 +678,7 @@ body {
     border-radius: 20px;
     font-size: 12px;
     font-weight: 500;
+    letter-spacing: 0.3px;
 }
 
 .kro-badge-red {
@@ -572,7 +713,14 @@ body {
     border-radius: 10px;
     padding: 20px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    border-top: 3px solid var(--kro-red);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+
+    .kro-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(28, 28, 28, 0.1);
+    }
 
     .kro-stat-card h3 {
         font-size: 13px;
@@ -779,108 +927,16 @@ body {
     background-color: var(--kro-red);
 }
 
-/* Menú: marcador rojo en el elemento activo y hover más suave */
-.kro-menu a {
-    position: relative;
-    font-weight: 500;
-}
-
-    .kro-menu a:hover {
-        background-color: rgba(255, 255, 255, 0.08);
-        transform: translateX(3px);
-    }
-
-    .kro-menu a.active {
-        background-color: rgba(214, 40, 40, 0.16);
-        box-shadow: inset 3px 0 0 var(--kro-red);
-    }
-
 .kro-sidebar .kro-menu-title {
     letter-spacing: 1.5px;
     font-family: 'Montserrat', sans-serif;
     font-weight: 600;
 }
 
-.kro-topbar {
-    position: relative;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.04);
-}
-
-    .kro-topbar::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: -1px;
-        height: 2px;
-        background: linear-gradient(90deg, var(--kro-red) 0%, transparent 60%);
-    }
-
 .kro-user-icon {
     box-shadow: 0 0 0 3px rgba(214, 40, 40, 0.15);
 }
 
-.kro-card {
-    border: 1px solid #EEEEEE;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-    .kro-card:hover {
-        box-shadow: 0 6px 18px rgba(28, 28, 28, 0.08);
-    }
-
-.kro-card-title {
-    color: var(--kro-black);
-    letter-spacing: 0.2px;
-}
-
-.kro-page-title {
-    color: var(--kro-black);
-    letter-spacing: -0.2px;
-}
-
-.kro-btn {
-    letter-spacing: 0.2px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-    .kro-btn:hover {
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
-        transform: translateY(-1px);
-    }
-
-    .kro-btn:disabled:hover {
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-        transform: none;
-    }
-
-.kro-table thead {
-    border-bottom: 3px solid var(--kro-red);
-}
-
-.kro-table tbody tr {
-    transition: background-color 0.15s ease;
-}
-
-.kro-badge {
-    letter-spacing: 0.3px;
-}
-
-.kro-form-control:focus {
-    border-color: var(--kro-red);
-    box-shadow: 0 0 0 3px rgba(214, 40, 40, 0.12);
-}
-
-/* Estadísticas del dashboard */
-.kro-stat-card {
-    border-top: 3px solid var(--kro-red);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-    .kro-stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(28, 28, 28, 0.1);
-    }
 
 /* =========================================================
    DASHBOARD DE INICIO
@@ -1010,12 +1066,14 @@ body {
     border-radius: 12px;
     background-color: var(--kro-black);
     font-size: 22px;
+    transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
 .kro-quick-card strong {
     font-family: 'Montserrat', sans-serif;
     font-size: 16px;
     font-weight: 600;
+    color: var(--kro-black);
 }
 
 .kro-quick-card small {
@@ -1045,23 +1103,29 @@ body {
     animation: kro-fade-up 0.45s ease backwards;
 }
 
-.kro-quick-grid .kro-quick-card:nth-child(2) { animation-delay: 0.06s; }
-.kro-quick-grid .kro-quick-card:nth-child(3) { animation-delay: 0.12s; }
-.kro-quick-grid .kro-quick-card:nth-child(4) { animation-delay: 0.18s; }
-.kro-quick-grid .kro-quick-card:nth-child(5) { animation-delay: 0.24s; }
-.kro-quick-grid .kro-quick-card:nth-child(6) { animation-delay: 0.30s; }
+    .kro-quick-grid .kro-quick-card:nth-child(2) {
+        animation-delay: 0.06s;
+    }
+
+    .kro-quick-grid .kro-quick-card:nth-child(3) {
+        animation-delay: 0.12s;
+    }
+
+    .kro-quick-grid .kro-quick-card:nth-child(4) {
+        animation-delay: 0.18s;
+    }
+
+    .kro-quick-grid .kro-quick-card:nth-child(5) {
+        animation-delay: 0.24s;
+    }
+
+    .kro-quick-grid .kro-quick-card:nth-child(6) {
+        animation-delay: 0.30s;
+    }
 
 .kro-quick-card:hover .kro-quick-icon {
     background-color: var(--kro-red);
     transform: scale(1.08);
-}
-
-.kro-quick-icon {
-    transition: background-color 0.2s ease, transform 0.2s ease;
-}
-
-.kro-quick-card strong {
-    color: var(--kro-black);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1121,35 +1185,35 @@ body {
     font-size: 14px;
 }
 
-.equipo-tabla th {
-    padding: 10px 18px;
-    background-color: #F8F8F8;
-    border-bottom: 1px solid #E5E5E5;
-    color: #777777;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-align: left;
-    text-transform: uppercase;
-}
+    .equipo-tabla th {
+        padding: 10px 18px;
+        background-color: #F8F8F8;
+        border-bottom: 1px solid #E5E5E5;
+        color: #777777;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-align: left;
+        text-transform: uppercase;
+    }
 
-.equipo-tabla td {
-    padding: 10px 18px;
-    border-bottom: 1px solid #F0F0F0;
-    vertical-align: middle;
-}
+    .equipo-tabla td {
+        padding: 10px 18px;
+        border-bottom: 1px solid #F0F0F0;
+        vertical-align: middle;
+    }
 
-.equipo-tabla tbody tr:nth-child(even) {
-    background-color: #FAFAFA;
-}
+    .equipo-tabla tbody tr:nth-child(even) {
+        background-color: #FAFAFA;
+    }
 
-.equipo-tabla tbody tr:hover {
-    background-color: #FEF2F2;
-}
+    .equipo-tabla tbody tr:hover {
+        background-color: #FEF2F2;
+    }
 
-.equipo-tabla tbody tr:last-child td {
-    border-bottom: none;
-}
+    .equipo-tabla tbody tr:last-child td {
+        border-bottom: none;
+    }
 
 .equipo-persona {
     display: inline-flex;
@@ -1274,10 +1338,10 @@ body {
         cursor: pointer;
     }
 
-    .kro-menu-toggle:focus-visible {
-        outline: 3px solid #93C5FD;
-        outline-offset: 2px;
-    }
+        .kro-menu-toggle:focus-visible {
+            outline: 3px solid #93C5FD;
+            outline-offset: 2px;
+        }
 
     body.kro-menu-abierto .kro-sidebar {
         display: block;

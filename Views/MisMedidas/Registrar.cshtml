@@ -16,153 +16,178 @@
 
 @if (TempData["MensajeExito"] is string mensaje)
 {
-    <div role="status"
-         style="background:#E8F5E9; color:#1B5E20;
-        border-left:4px solid #2E7D32;
-        padding:16px; border-radius:8px; margin-bottom:20px;">
+    <div role="status" class="kro-alert-exito">
         @mensaje
     </div>
 }
 
 @if (medidaHoy != null)
 {
-    <div class="kro-card" style="max-width:850px; margin:0 auto 20px;">
+    <div class="kro-card" style="max-width:850px; margin:0 auto 24px;">
         <div class="kro-card-title">Medidas de hoy</div>
 
-        <div asp-validation-summary="ModelOnly" role="alert" style="color:#B42318; margin-bottom:12px;"></div>
+        <div asp-validation-summary="ModelOnly" role="alert" class="kro-validation-summary"></div>
 
-        <p role="status">
-            Ya hay medidas registradas hoy (@medidaHoy.Fecha.ToString("dd/MM/yyyy HH:mm")).
+        <p role="status" style="line-height:1.6; margin:0;">
+            Ya hay medidas registradas hoy (<strong>@medidaHoy.Fecha.ToString("dd/MM/yyyy HH:mm")</strong>).
             Solo se permite un registro por día; podrá registrar nuevas medidas a partir de mañana.
         </p>
 
-        <p>
-            Peso: <strong>@medidaHoy.Peso.ToString("0.##") kg</strong> ·
-            Estatura: <strong>@medidaHoy.Estatura.ToString("0.00") m</strong>
-            @if (medidaHoy.Cintura.HasValue) { <span> · Cintura: <strong>@medidaHoy.Cintura.Value.ToString("0.##") cm</strong></span> }
-            @if (medidaHoy.Cadera.HasValue) { <span> · Cadera: <strong>@medidaHoy.Cadera.Value.ToString("0.##") cm</strong></span> }
-            @if (medidaHoy.Brazo.HasValue) { <span> · Brazo: <strong>@medidaHoy.Brazo.Value.ToString("0.##") cm</strong></span> }
-        </p>
+        <div class="kro-medidas-resumen">
+            <div class="kro-medida-item">
+                <span>Peso</span>
+                <strong>@medidaHoy.Peso.ToString("0.##") kg</strong>
+            </div>
+            <div class="kro-medida-item">
+                <span>Estatura</span>
+                <strong>@medidaHoy.Estatura.ToString("0.00") m</strong>
+            </div>
+            @if (medidaHoy.Cintura.HasValue)
+            {
+                <div class="kro-medida-item">
+                    <span>Cintura</span>
+                    <strong>@medidaHoy.Cintura.Value.ToString("0.##") cm</strong>
+                </div>
+            }
+            @if (medidaHoy.Cadera.HasValue)
+            {
+                <div class="kro-medida-item">
+                    <span>Cadera</span>
+                    <strong>@medidaHoy.Cadera.Value.ToString("0.##") cm</strong>
+                </div>
+            }
+            @if (medidaHoy.Brazo.HasValue)
+            {
+                <div class="kro-medida-item">
+                    <span>Brazo</span>
+                    <strong>@medidaHoy.Brazo.Value.ToString("0.##") cm</strong>
+                </div>
+            }
+        </div>
 
-        <a asp-controller="MisMedidas" asp-action="Evolucion" class="kro-btn kro-btn-primary">Ver mi evolución</a>
+        <div class="kro-actions" style="justify-content:flex-start; margin-top:0;">
+            <a asp-controller="MisMedidas" asp-action="Evolucion" class="kro-btn kro-btn-primary">
+                Ver mi evolución
+            </a>
+        </div>
     </div>
 }
 else
 {
-<div class="kro-card" style="max-width:850px; margin:0 auto;">
-    <div class="kro-card-title">
-        Mis medidas
+    <div class="kro-card" style="max-width:850px; margin:0 auto;">
+        <div class="kro-card-title">
+            Mis medidas
+        </div>
+
+        <p style="margin:0 0 20px; color:#4B5563; line-height:1.55;">
+            La fecha del registro se guardará automáticamente.
+            Puede ingresar hasta dos decimales.
+        </p>
+
+        <form asp-controller="MisMedidas"
+              asp-action="Registrar"
+              method="post">
+
+            <div asp-validation-summary="All"
+                 role="alert"
+                 class="kro-validation-summary">
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Peso" class="kro-form-label">
+                        Peso (kg) *
+                    </label>
+
+                    <input asp-for="Peso"
+                           type="number"
+                           min="1"
+                           max="700"
+                           step="0.01"
+                           required
+                           class="kro-form-control"
+                           placeholder="Ej. 64" />
+
+                    <span asp-validation-for="Peso" class="kro-field-error"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Estatura" class="kro-form-label">
+                        Estatura (m) *
+                    </label>
+
+                    <input asp-for="Estatura"
+                           type="number"
+                           min="0.30"
+                           max="3.00"
+                           step="0.01"
+                           required
+                           class="kro-form-control"
+                           placeholder="Ej. 1.80" />
+
+                    <small class="kro-form-help">
+                        Ingrese la estatura en metros: para 180 cm, escriba 1,80.
+                    </small>
+
+                    <span asp-validation-for="Estatura" class="kro-field-error"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Cintura" class="kro-form-label">
+                        Cintura (cm)
+                    </label>
+
+                    <input asp-for="Cintura"
+                           type="number"
+                           min="1"
+                           max="300"
+                           step="0.01"
+                           class="kro-form-control"
+                           placeholder="Opcional. Ej. 80" />
+
+                    <span asp-validation-for="Cintura" class="kro-field-error"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Cadera" class="kro-form-label">
+                        Cadera (cm)
+                    </label>
+
+                    <input asp-for="Cadera"
+                           type="number"
+                           min="1"
+                           max="300"
+                           step="0.01"
+                           class="kro-form-control"
+                           placeholder="Opcional. Ej. 95" />
+
+                    <span asp-validation-for="Cadera" class="kro-field-error"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Brazo" class="kro-form-label">
+                        Brazo (cm)
+                    </label>
+
+                    <input asp-for="Brazo"
+                           type="number"
+                           min="1"
+                           max="150"
+                           step="0.01"
+                           class="kro-form-control"
+                           placeholder="Opcional. Ej. 32" />
+
+                    <span asp-validation-for="Brazo" class="kro-field-error"></span>
+                </div>
+            </div>
+
+            <div class="kro-actions" style="margin-top:28px;">
+                <button type="submit" class="kro-btn kro-btn-primary">
+                    Guardar mis medidas
+                </button>
+            </div>
+        </form>
     </div>
-
-    <p>
-        La fecha del registro se guardará automáticamente.
-        Puede ingresar hasta dos decimales.
-    </p>
-
-    <form asp-controller="MisMedidas"
-          asp-action="Registrar"
-          method="post">
-
-        <div asp-validation-summary="All"
-             role="alert"
-             style="color:#B42318; margin-bottom:16px;">
-        </div>
-
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label asp-for="Peso" class="kro-form-label">
-                    Peso (kg) *
-                </label>
-
-                <input asp-for="Peso"
-                       type="number"
-                       min="1"
-                       max="700"
-                       step="0.01"
-                       required
-                       class="kro-form-control"
-                       placeholder="Ej. 64" />
-
-                <span asp-validation-for="Peso"
-                      style="color:#B42318;"></span>
-            </div>
-
-            <div class="col-md-6">
-                <label asp-for="Estatura" class="kro-form-label">
-                    Estatura (m) *
-                </label>
-
-                <input asp-for="Estatura"
-                       type="number"
-                       min="0.30"
-                       max="3.00"
-                       step="0.01"
-                       required
-                       class="kro-form-control"
-                       placeholder="Ej. 1.80" />
-
-                <small>
-                    Ingrese la estatura en metros: para 180 cm, escriba 1,80.
-                </small>
-
-                <span asp-validation-for="Estatura"
-                      style="color:#B42318;"></span>
-            </div>
-
-            <div class="col-md-6">
-                <label asp-for="Cintura" class="kro-form-label"></label>
-
-                <input asp-for="Cintura"
-                       type="number"
-                       min="1"
-                       max="300"
-                       step="0.01"
-                       class="kro-form-control"
-                       placeholder="Opcional. Ej. 80" />
-
-                <span asp-validation-for="Cintura"
-                      style="color:#B42318;"></span>
-            </div>
-
-            <div class="col-md-6">
-                <label asp-for="Cadera" class="kro-form-label"></label>
-
-                <input asp-for="Cadera"
-                       type="number"
-                       min="1"
-                       max="300"
-                       step="0.01"
-                       class="kro-form-control"
-                       placeholder="Opcional. Ej. 95" />
-
-                <span asp-validation-for="Cadera"
-                      style="color:#B42318;"></span>
-            </div>
-
-            <div class="col-md-6">
-                <label asp-for="Brazo" class="kro-form-label"></label>
-
-                <input asp-for="Brazo"
-                       type="number"
-                       min="1"
-                       max="150"
-                       step="0.01"
-                       class="kro-form-control"
-                       placeholder="Opcional. Ej. 32" />
-
-                <span asp-validation-for="Brazo"
-                      style="color:#B42318;"></span>
-            </div>
-        </div>
-
-        <div style="display:flex; justify-content:flex-end;
-            margin-top:24px;">
-            <button type="submit" class="kro-btn kro-btn-primary">
-                Guardar mis medidas
-            </button>
-        </div>
-    </form>
-</div>
 }
 
 @section Scripts {

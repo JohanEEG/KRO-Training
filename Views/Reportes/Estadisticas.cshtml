@@ -4,6 +4,8 @@
     ViewData["Title"] = "Reportes Estadísticos";
     var esAdmin = User.IsInRole("ADMINISTRADOR");
     var es = CultureInfo.GetCultureInfo("es-ES");
+    var tipoSeleccionado = ViewBag.TipoSeleccionado as string ?? "Resumen general";
+    var tipos = new[] { "Resumen general", "Pagos e ingresos", "Asistencia", "Membresías", "Rendimiento" };
 }
 
 @if (!esAdmin)
@@ -29,93 +31,98 @@ else
         Consulte estadísticas de asistencia, membresías y rendimiento del gimnasio.
     </p>
 
-
-    <form method="get" asp-controller="Reportes" asp-action="Estadisticas">
-
-    <div class="kro-card">
-
-        <div class="kro-card-title">
-            Parámetros del reporte
-        </div>
-
-
-        <div class="kro-form-grid">
-
-            <div class="kro-form-group">
-
-                <label class="kro-form-label" for="fechaInicial">
-                    Fecha inicial
-                </label>
-
-                <input type="date"
-                       id="fechaInicial"
-                       name="ini"
-                       class="kro-form-control"
-                       value="@Model.Inicio.ToString("yyyy-MM-dd")" />
-
-            </div>
-
-
-            <div class="kro-form-group">
-
-                <label class="kro-form-label" for="fechaFinal">
-                    Fecha final
-                </label>
-
-                <input type="date"
-                       id="fechaFinal"
-                       name="fin"
-                       class="kro-form-control"
-                       value="@Model.Fin.ToString("yyyy-MM-dd")" />
-
-            </div>
-
-
-            <div class="kro-form-group">
-
-                <label class="kro-form-label" for="tipoEstadistica">
-                    Tipo de estadística
-                </label>
-
-                <select id="tipoEstadistica" class="kro-form-control">
-
-                    <option>Pagos e ingresos</option>
-                    <option>Resumen general</option>
-                    <option>Asistencia</option>
-                    <option>Membresías</option>
-                    <option>Rendimiento</option>
-
-                </select>
-
-            </div>
-
-        </div>
-
-
-        <div class="kro-actions">
-
-            <button type="submit"
-                    class="kro-btn kro-btn-outline">
-                Actualizar estadísticas
-            </button>
-
-            <button type="button"
-                    id="btnGenerar"
-                    class="kro-btn kro-btn-primary">
-                Generar reporte
-            </button>
-
-        </div>
-
+    <div style="margin-bottom: 16px;">
+        <a asp-controller="Reportes"
+           asp-action="Desercion"
+           class="kro-btn kro-btn-outline">
+            Ver predicción de deserción
+        </a>
     </div>
 
+    @if (TempData["AvisoRango"] is string avisoRango)
+    {
+        <div role="status"
+             class="kro-alert-exito"
+             style="background:#FFFBEB; color:#92400E; border-left-color:#D97706;">
+            @avisoRango
+        </div>
+    }
+
+    <div id="avisoClienteReporte"
+         role="alert"
+         class="kro-alert-exito"
+         style="display:none; background:#FFFBEB; color:#92400E; border-left-color:#D97706;">
+    </div>
+
+    <form method="get" asp-controller="Reportes" asp-action="Estadisticas">
+        <div class="kro-card">
+            <div class="kro-card-title">
+                Parámetros del reporte
+            </div>
+
+            <div class="kro-form-grid">
+                <div class="kro-form-group">
+                    <label class="kro-form-label" for="fechaInicial">
+                        Fecha inicial
+                    </label>
+
+                    <input type="date"
+                           id="fechaInicial"
+                           name="ini"
+                           class="kro-form-control"
+                           value="@Model.Inicio.ToString("yyyy-MM-dd")" />
+                </div>
+
+                <div class="kro-form-group">
+                    <label class="kro-form-label" for="fechaFinal">
+                        Fecha final
+                    </label>
+
+                    <input type="date"
+                           id="fechaFinal"
+                           name="fin"
+                           class="kro-form-control"
+                           value="@Model.Fin.ToString("yyyy-MM-dd")" />
+                </div>
+
+                <div class="kro-form-group">
+                    <label class="kro-form-label" for="tipoEstadistica">
+                        Tipo de estadística
+                    </label>
+
+                    <select id="tipoEstadistica" name="tipo" class="kro-form-control">
+                        @foreach (var opcion in tipos)
+                        {
+                            if (string.Equals(opcion, tipoSeleccionado, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <option value="@opcion" selected>@opcion</option>
+                            }
+                            else
+                            {
+                                <option value="@opcion">@opcion</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="kro-actions">
+                <button type="submit"
+                        class="kro-btn kro-btn-outline">
+                    Actualizar estadísticas
+                </button>
+
+                <button type="button"
+                        id="btnGenerar"
+                        class="kro-btn kro-btn-primary">
+                    Generar reporte
+                </button>
+            </div>
+        </div>
     </form>
 
-
     <div class="kro-stat-grid">
-
         <div class="kro-stat-card">
-
             <h3>
                 ASISTENCIAS
             </h3>
@@ -123,12 +130,9 @@ else
             <strong>
                 @Model.TotalAsistencias.ToString("N0", es)
             </strong>
-
         </div>
 
-
         <div class="kro-stat-card">
-
             <h3>
                 MEMBRESÍAS ACTIVAS
             </h3>
@@ -136,12 +140,9 @@ else
             <strong>
                 @Model.MembresiasActivas.ToString("N0", es)
             </strong>
-
         </div>
 
-
         <div class="kro-stat-card">
-
             <h3>
                 NUEVAS MEMBRESÍAS
             </h3>
@@ -149,12 +150,9 @@ else
             <strong>
                 @Model.NuevasMembresias.ToString("N0", es)
             </strong>
-
         </div>
 
-
         <div class="kro-stat-card">
-
             <h3>
                 CLIENTES ACTIVOS
             </h3>
@@ -162,25 +160,17 @@ else
             <strong>
                 @Model.ClientesActivos.ToString("N0", es)
             </strong>
-
         </div>
-
     </div>
 
-
     <div class="kro-card">
-
         <div class="kro-card-title">
             Resumen de asistencia
         </div>
 
-
         <div class="kro-table-container">
-
             <table class="kro-table">
-
                 <thead>
-
                     <tr>
                         <th>Periodo</th>
                         <th>Asistencias</th>
@@ -188,16 +178,12 @@ else
                         <th>Promedio diario</th>
                         <th>Variación</th>
                     </tr>
-
                 </thead>
 
-
                 <tbody>
-
                     @foreach (var semana in Model.Semanas)
                     {
                         <tr>
-
                             <td>
                                 @semana.Etiqueta
                             </td>
@@ -227,7 +213,6 @@ else
                                     <span class="kro-badge kro-badge-gray">—</span>
                                 }
                             </td>
-
                         </tr>
                     }
 
@@ -237,27 +222,18 @@ else
                             <td colspan="5">Sin datos en el periodo seleccionado.</td>
                         </tr>
                     }
-
                 </tbody>
-
             </table>
-
         </div>
-
     </div>
 
-
     <div class="kro-card">
-
         <div class="kro-card-title">
             Indicadores de rendimiento
         </div>
 
-
         <div class="kro-form-grid">
-
             <div class="kro-form-group">
-
                 <label class="kro-form-label">
                     Retención de clientes
                 </label>
@@ -265,12 +241,9 @@ else
                 <div style="font-size:28px; font-weight:700;">
                     91%
                 </div>
-
             </div>
 
-
             <div class="kro-form-group">
-
                 <label class="kro-form-label">
                     Promedio de asistencia
                 </label>
@@ -278,12 +251,9 @@ else
                 <div style="font-size:28px; font-weight:700;">
                     @Model.PromedioAsistencia.ToString("N1", es) por día
                 </div>
-
             </div>
 
-
             <div class="kro-form-group">
-
                 <label class="kro-form-label">
                     Renovación de membresías
                 </label>
@@ -291,26 +261,39 @@ else
                 <div style="font-size:28px; font-weight:700;">
                     86%
                 </div>
-
             </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =====================================================
-         MODAL DE RESULTADO (éxito, sin datos, error o próximamente)
-         ===================================================== -->
-    <div id="modalReporte" class="kro-modal-overlay" hidden>
-        <div class="kro-modal">
-            <div id="modalIcono" class="kro-modal-icon">✅</div>
-            <div id="modalTitulo" class="kro-card-title">Reporte creado</div>
-            <p id="modalMensaje"></p>
-            <div class="kro-modal-actions" id="modalAcciones"></div>
         </div>
     </div>
 
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const btnGenerar = document.getElementById("btnGenerar");
+            const aviso = document.getElementById("avisoClienteReporte");
+            if (!btnGenerar) return;
 
-    <script src="~/js/reportes-estadisticas.js"></script>
+            btnGenerar.addEventListener("click", () => {
+                const ini = document.getElementById("fechaInicial")?.value || "";
+                const fin = document.getElementById("fechaFinal")?.value || "";
+                const tipo = document.getElementById("tipoEstadistica")?.value || "Resumen general";
+
+                if (aviso) {
+                    aviso.style.display = "none";
+                    aviso.textContent = "";
+                }
+
+                if (ini && fin && ini > fin && aviso) {
+                    aviso.textContent =
+                        "La fecha inicial es mayor que la fecha final; el reporte se generará ajustando el rango de fechas.";
+                    aviso.style.display = "block";
+                }
+
+                const params = new URLSearchParams();
+                if (ini) params.set("ini", ini);
+                if (fin) params.set("fin", fin);
+                if (tipo) params.set("tipo", tipo);
+
+                window.location.href = `/Reportes/ExportarPdf?${params.toString()}`;
+            });
+        });
+    </script>
 }
