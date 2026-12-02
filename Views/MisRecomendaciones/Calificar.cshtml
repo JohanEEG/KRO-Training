@@ -1,0 +1,62 @@
+@model KROTraining.Models.CalificarRecomendacionViewModel
+
+@{
+    ViewData["Title"] = "Calificar recomendación";
+}
+
+<h1 class="kro-page-title">Calificar recomendación</h1>
+
+<p class="kro-page-subtitle">
+    Su opinión ayuda a mejorar la precisión de las próximas recomendaciones.
+</p>
+
+<div class="kro-card" style="max-width:700px; margin:0 auto;">
+    <div class="kro-card-title">@Model.Rutina</div>
+
+    <p>
+        Objetivo: @(Model.Objetivo ?? "—") · Nivel: @(Model.Nivel ?? "—") · Recomendada el @Model.Fecha.ToString("dd/MM/yyyy")
+    </p>
+
+    <form asp-controller="MisRecomendaciones" asp-action="Calificar" asp-route-id="@Model.RecomendacionId"
+          method="post" id="formCalificar">
+
+        <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
+        <fieldset style="border:0; padding:0; margin:0 0 16px;">
+            <legend class="kro-form-label">Calificación *</legend>
+            <div style="display:flex; gap:16px; flex-wrap:wrap;">
+                @for (var i = 1; i <= 5; i++)
+                {
+                    <label style="display:flex; gap:6px; align-items:center; cursor:pointer;">
+                        <input type="radio" name="Valor" value="@i" checked="@(Model.Valor == i)" />
+                        <span aria-hidden="true">@(new string('★', i))</span>
+                        <span>@i</span>
+                    </label>
+                }
+            </div>
+            <span asp-validation-for="Valor" style="color:#B42318; display:block;"></span>
+        </fieldset>
+
+        <div class="kro-form-group">
+            <label asp-for="Comentario" class="kro-form-label">Comentario (opcional)</label>
+            <textarea asp-for="Comentario" maxlength="500" rows="4" class="kro-form-control"
+                      placeholder="¿Qué le pareció la rutina recomendada?"></textarea>
+            <span asp-validation-for="Comentario" style="color:#B42318; display:block;"></span>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px; flex-wrap:wrap;">
+            <a asp-controller="MisRecomendaciones" asp-action="Index" class="kro-btn kro-btn-outline">Volver</a>
+            <button type="submit" class="kro-btn kro-btn-primary" id="btnEnviar">Enviar calificación</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('formCalificar').addEventListener('submit', function (e) {
+            var btn = document.getElementById('btnEnviar');
+            if (btn.disabled) { e.preventDefault(); return; }
+            btn.disabled = true;
+        });
+    </script>
+}

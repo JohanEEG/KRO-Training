@@ -68,6 +68,12 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CrearEjercicio(Ejercicio ejercicio, List<IFormFile>? archivosMultimedia)
         {
+            // textos más largos que las columnas daban error 500 (nombre 150, grupo muscular 100).
+            if (!string.IsNullOrEmpty(ejercicio.Nombre) && ejercicio.Nombre.Length > 150)
+                ModelState.AddModelError(nameof(ejercicio.Nombre), "El nombre no puede superar los 150 caracteres.");
+            if (!string.IsNullOrEmpty(ejercicio.GrupoMuscular) && ejercicio.GrupoMuscular.Length > 100)
+                ModelState.AddModelError(nameof(ejercicio.GrupoMuscular), "El grupo muscular no puede superar los 100 caracteres.");
+
             if (ModelState.IsValid)
             {
                 // 1. Guardar el Ejercicio

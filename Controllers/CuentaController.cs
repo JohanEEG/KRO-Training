@@ -253,9 +253,15 @@ namespace KROTraining.Controllers
                 var nuevoCliente = new Cliente
                 {
                     UsuarioId = nuevoUsuario.UsuarioId,
-                    BadgeNumero = $"CLI-{nuevoUsuario.UsuarioId:D5}"
+                    BadgeNumero = $"CLI-{nuevoUsuario.UsuarioId:D5}",
+                    // Antes quedaba sin entrenador y no aparecía en las pantallas del entrenador
+                    // (Mis clientes, asignar rutina, seguimiento, recomendaciones).
+                    EntrenadorId = await EntrenadorHelper.ElegirEntrenadorConMenosClientesAsync(_context)
                 };
                 _context.Clientes.Add(nuevoCliente);
+
+                // Todo cliente nuevo recibe una membresía vigente por 1 mes.
+                await MembresiaHelper.CrearMembresiaDeBienvenidaAsync(_context, nuevoUsuario.UsuarioId);
 
                 var visitante = new Visitante
                 {

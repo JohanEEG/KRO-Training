@@ -1,0 +1,207 @@
+@model KROTraining.Models.RevisarRecomendacionesViewModel
+
+@{
+    ViewData["Title"] = "Recomendaciones de rutinas";
+}
+
+<h1 class="kro-page-title">Recomendaciones de rutinas</h1>
+
+<p class="kro-page-subtitle">
+    Revise las rutinas que el sistema recomienda para cada cliente y valide su pertinencia antes de asignarlas.
+</p>
+
+<partial name="_Mensajes" />
+
+<div class="kro-card" style="margin-bottom:20px;">
+    <div class="kro-card-title">Cliente</div>
+
+    @if (!Model.Clientes.Any())
+    {
+        <p role="status">No tiene clientes activos asignados.</p>
+    }
+    else
+    {
+        <form method="get" asp-controller="Recomendaciones" asp-action="Index"
+              style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
+            <div class="kro-form-group" style="flex:1 1 260px;">
+                <label for="clienteId" class="kro-form-label">Seleccione un cliente</label>
+                <select id="clienteId" name="clienteId" class="kro-form-control" required>
+                    <option value="">Seleccione un cliente</option>
+                    @foreach (var c in Model.Clientes)
+                    {
+                        <option value="@c.ClienteId" selected="@(c.ClienteId == Model.ClienteId)">
+                            @c.Nombre @(c.Pendientes > 0 ? $"({c.Pendientes} pendiente(s))" : "")
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="kro-actions">
+                <button type="submit" class="kro-btn kro-btn-primary">Ver recomendaciones</button>
+            </div>
+        </form>
+    }
+</div>
+
+@if (Model.ClienteId.HasValue)
+{
+    <div class="kro-card" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div class="kro-card-title" style="margin:0;">Pendientes de revisión — @Model.ClienteNombre</div>
+
+            <form asp-controller="Recomendaciones" asp-action="Generar" method="post" class="js-un-envio">
+                <input type="hidden" name="clienteId" value="@Model.ClienteId" />
+                <button type="submit" class="kro-btn kro-btn-secondary">Generar recomendaciones</button>
+            </form>
+        </div>
+
+        <p style="margin-top:8px; color:#6B7280;">
+            Puntaje mínimo configurado: @Model.PuntajeMinimo / 100.
+        </p>
+
+        @if (!Model.Pendientes.Any())
+        {
+            <p role="status">
+                No hay recomendaciones disponibles para revisar. Use "Generar recomendaciones" para que el sistema sugiera rutinas.
+            </p>
+        }
+        else
+        {
+            <div class="kro-table-container">
+                <table class="kro-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Rutina sugerida</th>
+                            <th scope="col">Objetivo / Nivel</th>
+                            <th scope="col">Puntaje</th>
+                            <th scope="col">Por qué se recomienda</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Pendientes)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@r.Rutina</strong>
+                                    @if (!string.IsNullOrWhiteSpace(r.Descripcion))
+                                    {
+                                        <small style="display:block; color:#6B7280;">@r.Descripcion</small>
+                                    }
+                                </td>
+                                <td>@(r.Objetivo ?? "—") / @(r.Nivel ?? "—")</td>
+                                <td>
+                                    @if (r.Puntaje.HasValue)
+                                    {
+                                        <span class="kro-badge @(r.Puntaje >= Model.PuntajeMinimo ? "kro-badge-green" : "kro-badge-red")">
+                                            @r.Puntaje / 100
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <ul style="margin:0; padding-left:18px;">
+                                        @foreach (var m in r.Motivos)
+                                        {
+                                            <li>@m</li>
+                                        }
+                                    </ul>
+                                </td>
+                                <td>@r.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="kro-table-actions" style="flex-wrap:wrap;">
+                                        <form asp-controller="Recomendaciones" asp-action="Aprobar" asp-route-id="@r.RecomendacionId"
+                                              method="post" class="js-un-envio"
+                                              onsubmit="return confirm('¿Aprobar la recomendación y asignar la rutina al cliente?');">
+                                            <button type="submit" class="kro-btn kro-btn-small kro-btn-primary">Aprobar y asignar</button>
+                                        </form>
+                                        <form asp-controller="Recomendaciones" asp-action="Rechazar" asp-route-id="@r.RecomendacionId"
+                                              method="post" class="js-un-envio"
+                                              onsubmit="return confirm('¿Marcar la recomendación como no pertinente?');">
+                                            <button type="submit" class="kro-btn kro-btn-small kro-btn-danger">No pertinente</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (Model.Historial.Any())
+    {
+        <div class="kro-card">
+            <div class="kro-card-title">Historial de recomendaciones revisadas</div>
+            <div class="kro-table-container">
+                <table class="kro-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Rutina</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Revisada por</th>
+                            <th scope="col">Calificación del cliente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Historial)
+                        {
+                            <tr>
+                                <td>@r.Rutina</td>
+                                <td>@r.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    @if (r.Estado == "APROBADA")
+                                    {
+                                        <span class="kro-badge kro-badge-green">Aprobada</span>
+                                    }
+                                    else if (r.Estado == "RECHAZADA")
+                                    {
+                                        <span class="kro-badge kro-badge-red">No pertinente</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="kro-badge kro-badge-gray">@r.Estado</span>
+                                    }
+                                </td>
+                                <td>@(r.RevisadaPor ?? "—")</td>
+                                <td>
+                                    @if (r.Calificacion.HasValue)
+                                    {
+                                        <span aria-label="@r.Calificacion de 5">@(new string('★', r.Calificacion.Value))@(new string('☆', 5 - r.Calificacion.Value))</span>
+                                        @if (!string.IsNullOrWhiteSpace(r.Comentario))
+                                        {
+                                            <small style="display:block; color:#6B7280;">“@r.Comentario”</small>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        // Evita envíos duplicados por doble clic.
+        document.querySelectorAll('form.js-un-envio').forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                if (e.defaultPrevented) return;
+                if (f.dataset.enviado) { e.preventDefault(); return; }
+                f.dataset.enviado = '1';
+                f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+            });
+        });
+    </script>
+}

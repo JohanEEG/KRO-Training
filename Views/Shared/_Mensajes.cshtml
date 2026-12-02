@@ -1,0 +1,25 @@
+@* Mensajes TempData reutilizables: MensajeExito, MensajeInfo, MensajeError *@
+@if (TempData["MensajeExito"] is string exito)
+{
+    <div role="status"
+         style="background:#E8F5E9; color:#1B5E20; border-left:4px solid #2E7D32;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        @exito
+    </div>
+}
+@if (TempData["MensajeInfo"] is string info)
+{
+    <div role="status"
+         style="background:#EFF6FF; color:#1E3A8A; border-left:4px solid #2563EB;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        @info
+    </div>
+}
+@if (TempData["MensajeError"] is string error)
+{
+    <div role="alert"
+         style="background:#FDECEA; color:#B42318; border-left:4px solid #B42318;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        @error
+    </div>
+}

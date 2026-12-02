@@ -1237,3 +1237,60 @@ body {
     flex-wrap: wrap;
     gap: 10px;
 }
+
+
+/* =========================================================
+   Boton de menu (hamburguesa) para pantallas <= 700px.
+   Antes el menu lateral quedaba oculto sin forma de abrirlo.
+   ========================================================= */
+
+.kro-menu-toggle {
+    display: none;
+}
+
+.kro-sidebar-backdrop {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .kro-topbar-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .kro-menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--kro-border);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font-size: 20px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .kro-menu-toggle:focus-visible {
+        outline: 3px solid #93C5FD;
+        outline-offset: 2px;
+    }
+
+    body.kro-menu-abierto .kro-sidebar {
+        display: block;
+        width: 260px;
+        max-width: 85vw;
+        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.35);
+    }
+
+    body.kro-menu-abierto .kro-sidebar-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 999;
+    }
+}

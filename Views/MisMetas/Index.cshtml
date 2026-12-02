@@ -1,0 +1,160 @@
+@model KROTraining.Models.MisMetasViewModel
+
+@{
+    ViewData["Title"] = "Mis metas";
+    var errorCarga = ViewBag.Error as string;
+}
+
+<h1 class="kro-page-title">Mis metas</h1>
+
+<p class="kro-page-subtitle">
+    Establezca metas personales de entrenamiento y consulte su porcentaje de cumplimiento.
+</p>
+
+@if (TempData["MensajeExito"] is string exito)
+{
+    <div role="status"
+         style="background:#E8F5E9; color:#1B5E20; border-left:4px solid #2E7D32;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        @exito
+    </div>
+}
+
+@if (TempData["MensajeError"] is string error)
+{
+    <div role="alert"
+         style="background:#FDECEA; color:#B42318; border-left:4px solid #B42318;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        @error
+    </div>
+}
+
+<div class="kro-actions" style="margin-bottom:20px; flex-wrap:wrap;">
+    <a asp-controller="MisMetas" asp-action="Crear" class="kro-btn kro-btn-primary">+ Nueva meta</a>
+</div>
+
+@if (errorCarga != null)
+{
+    <div class="kro-card">
+        <p role="alert">@errorCarga</p>
+    </div>
+}
+else if (!Model.Metas.Any())
+{
+    <div class="kro-card">
+        <p role="status">
+            Aún no tiene metas registradas. Cree su primera meta para dar seguimiento a su progreso.
+        </p>
+    </div>
+}
+else
+{
+    <div class="kro-stat-grid">
+        <div class="kro-stat-card">
+            <h3>METAS ACTIVAS</h3>
+            <strong>@Model.Activas</strong>
+        </div>
+        <div class="kro-stat-card">
+            <h3>METAS CUMPLIDAS</h3>
+            <strong>@Model.Cumplidas</strong>
+        </div>
+        <div class="kro-stat-card">
+            <h3>AVANCE PROMEDIO</h3>
+            <strong>@(Model.PromedioActivas.HasValue ? Model.PromedioActivas + "%" : "—")</strong>
+        </div>
+    </div>
+
+    <div class="kro-card">
+        <div class="kro-card-title">Avance de mis metas</div>
+
+        <div class="kro-table-container">
+            <table class="kro-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Meta</th>
+                        <th scope="col">Inicio</th>
+                        <th scope="col">Fecha límite</th>
+                        <th scope="col" style="min-width:200px;">Avance</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Metas)
+                    {
+                        <tr>
+                            <td>@m.Descripcion</td>
+                            <td>@m.FechaInicio.ToString("dd/MM/yyyy")</td>
+                            <td>@(m.FechaLimite?.ToString("dd/MM/yyyy") ?? "Sin fecha")</td>
+                            <td>
+                                @if (m.ErrorCalculo != null)
+                                {
+                                    <span role="alert" style="color:#B42318;">@m.ErrorCalculo</span>
+                                }
+                                else
+                                {
+                                    var pct = m.Porcentaje ?? 0;
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <div role="progressbar"
+                                             aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"
+                                             aria-label="Avance de la meta"
+                                             style="flex:1; height:10px; background:#E5E7EB; border-radius:5px; overflow:hidden;">
+                                            <div style="width:@(pct)%; height:100%; background:#2E7D32;"></div>
+                                        </div>
+                                        <strong>@pct%</strong>
+                                    </div>
+
+                                    @if (m.ValorActual.HasValue && !m.SinAvances)
+                                    {
+                                        <small>
+                                            @if (m.Tipo == KROTraining.Models.MetaTipos.Peso)
+                                            {
+                                                @($"De {m.ValorInicial:0.##} kg a {m.ValorActual:0.##} kg (objetivo {m.ValorObjetivo:0.##} kg)")
+                                            }
+                                            else
+                                            {
+                                                @($"{m.ValorActual:0} de {m.ValorObjetivo:0} {m.Unidad}")
+                                            }
+                                        </small>
+                                    }
+
+                                    @if (m.Mensaje != null)
+                                    {
+                                        <small style="display:block; color:#6B7280;">@m.Mensaje</small>
+                                    }
+                                }
+                            </td>
+                            <td>
+                                @switch (m.Estado)
+                                {
+                                    case "CUMPLIDA":
+                                        <span class="kro-badge kro-badge-green">Cumplida</span>
+                                        break;
+                                    case "VENCIDA":
+                                        <span class="kro-badge kro-badge-red">Vencida</span>
+                                        break;
+                                    case "CANCELADA":
+                                        <span class="kro-badge kro-badge-gray">Cancelada</span>
+                                        break;
+                                    default:
+                                        <span class="kro-badge kro-badge-green">En progreso</span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @if (m.Estado == "ACTIVA")
+                                {
+                                    <form asp-controller="MisMetas" asp-action="Cancelar" asp-route-id="@m.MetaId"
+                                          method="post"
+                                          onsubmit="return confirm('¿Desea cancelar esta meta?');">
+                                        <button type="submit" class="kro-btn kro-btn-small kro-btn-outline">Cancelar</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

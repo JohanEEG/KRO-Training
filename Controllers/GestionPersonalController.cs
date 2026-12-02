@@ -140,8 +140,13 @@ namespace KRO_Training_Performance.Controllers
                 return View(model);
             }
 
+            // Un entrenador nuevo recibe su parte de los clientes.
+            var reasignados = rol.Nombre == "ENTRENADOR"
+                ? await EntrenadorHelper.ReasignarClientesAsync(_context)
+                : 0;
+
             TempData["MensajeExito"] =
-                "El colaborador fue registrado correctamente.";
+                "El colaborador fue registrado correctamente." + MensajeReasignacion(reasignados);
 
             return RedirectToAction(nameof(Crear));
         }
@@ -244,6 +249,7 @@ namespace KRO_Training_Performance.Controllers
             usuario.Telefono = string.IsNullOrWhiteSpace(model.Telefono)
                 ? null
                 : model.Telefono.Trim();
+            var rolAnterior = usuario.Rol.Nombre;
             usuario.RolId = rol.RolId;
 
             if (rol.Nombre == "ENTRENADOR" &&
@@ -300,8 +306,14 @@ namespace KRO_Training_Performance.Controllers
                 return View(model);
             }
 
+            // Si entra o sale un entrenador, se reparten de nuevo los clientes.
+            var reasignados = rolAnterior != rol.Nombre &&
+                              (rolAnterior == "ENTRENADOR" || rol.Nombre == "ENTRENADOR")
+                ? await EntrenadorHelper.ReasignarClientesAsync(_context)
+                : 0;
+
             TempData["MensajeExito"] =
-                "La información del colaborador se actualizó correctamente.";
+                "La información del colaborador se actualizó correctamente." + MensajeReasignacion(reasignados);
 
             return RedirectToAction(nameof(Editar), new { id });
         }
@@ -413,8 +425,11 @@ namespace KRO_Training_Performance.Controllers
                 return RedirectToAction(nameof(DarBaja), new { id });
             }
 
+            // Los clientes de un entrenador dado de baja pasan a los demás entrenadores.
+            var reasignados = await ReasignarSiEsEntrenadorAsync(id);
+
             TempData["MensajeExito"] =
-                "El colaborador fue dado de baja correctamente.";
+                "El colaborador fue dado de baja correctamente." + MensajeReasignacion(reasignados);
 
             return RedirectToAction(nameof(Index));
         }
@@ -438,12 +453,25 @@ namespace KRO_Training_Performance.Controllers
             }
             else
             {
+                var reasignados = await ReasignarSiEsEntrenadorAsync(id);
+
                 TempData["MensajeExito"] =
-                    "El colaborador fue reactivado correctamente.";
+                    "El colaborador fue reactivado correctamente." + MensajeReasignacion(reasignados);
             }
 
             return RedirectToAction(nameof(Index));
         }
+
+        private async Task<int> ReasignarSiEsEntrenadorAsync(int usuarioId)
+        {
+            var esEntrenador = await _context.Usuarios
+                .AnyAsync(u => u.UsuarioId == usuarioId && u.Rol.Nombre == "ENTRENADOR");
+
+            return esEntrenador ? await EntrenadorHelper.ReasignarClientesAsync(_context) : 0;
+        }
+
+        private static string MensajeReasignacion(int reasignados) =>
+            reasignados > 0 ? $" Se reasignaron {reasignados} cliente(s) entre los entrenadores." : "";
 
         private async Task CargarRolesAsync(int? seleccionado = null)
         {

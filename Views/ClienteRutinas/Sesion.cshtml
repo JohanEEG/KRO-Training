@@ -76,8 +76,10 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="sesionId" value="@Model.SesionId" />
                         <input type="hidden" name="ejercicioId" value="@ejercicio.EjercicioId" />
+                        @* con un bool, Razor escribía value="value" (o quitaba el atributo)
+                           y el servidor siempre recibía false. Se envía como texto. *@
                         <input type="hidden" name="completado"
-                               value="@(!ejercicio.Completado)" />
+                               value="@((!ejercicio.Completado) ? "true" : "false")" />
 
                         <button type="submit"
                                 class="kro-btn @(ejercicio.Completado ? "kro-btn-secondary" : "kro-btn-primary")">

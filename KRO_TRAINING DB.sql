@@ -1239,7 +1239,6 @@ IF COL_LENGTH('dbo.SESION_EJERCICIO', 'descanso_segundos_asignado') IS NULL
     ALTER TABLE dbo.SESION_EJERCICIO
     ADD descanso_segundos_asignado INT NULL;
 GO
-//
 
 
 /* ===================== SPRINT 3 =======================================
@@ -1379,4 +1378,132 @@ ELSE
 BEGIN
     PRINT N'La tabla MEDIDA_CORPORAL ya existe. No se realizaron cambios.';
 END;
+GO
+
+/* ============================================================
+   Usuario de prueba EMPLEADO (empleado@kro.com / 12345)
+   Requiere el rol EMPLEADO y la tabla EMPLEADO (Sprint 3).
+   ============================================================ */
+
+IF NOT EXISTS (SELECT 1 FROM USUARIO WHERE correo = 'empleado@kro.com')
+BEGIN
+    INSERT INTO USUARIO (nombre, correo, contrasena_hash, rol_id, estado)
+    VALUES ('Empleado Prueba', 'empleado@kro.com', '12345',
+            (SELECT rol_id FROM ROL WHERE nombre = 'EMPLEADO'), 'ACTIVO');
+
+    INSERT INTO EMPLEADO (usuario_id)
+    VALUES ((SELECT usuario_id FROM USUARIO WHERE correo = 'empleado@kro.com'));
+END
+GO
+
+/* ============================================================
+   Repartir clientes entre entrenadores (equilibrado)
+   Ejecutar UNICAMENTE este bloque. Se puede repetir sin problema.
+   ============================================================ */
+
+USE KRO_Training;
+GO
+
+DECLARE @Ent TABLE (id INT PRIMARY KEY);
+INSERT INTO @Ent (id)
+SELECT e.usuario_id
+FROM ENTRENADOR e
+JOIN USUARIO u ON u.usuario_id = e.usuario_id
+JOIN ROL r ON r.rol_id = u.rol_id
+WHERE UPPER(u.estado) = 'ACTIVO' AND r.nombre = 'ENTRENADOR';
+
+DECLARE @Cli TABLE (id INT PRIMARY KEY);
+INSERT INTO @Cli (id)
+SELECT c.usuario_id
+FROM CLIENTE c
+JOIN USUARIO u ON u.usuario_id = c.usuario_id
+JOIN ROL r ON r.rol_id = u.rol_id
+WHERE UPPER(u.estado) = 'ACTIVO' AND r.nombre = 'CLIENTE';
+
+DECLARE @cliente INT, @destino INT, @origen INT, @maximo INT, @minimo INT, @movidos INT = 0;
+
+IF NOT EXISTS (SELECT 1 FROM @Ent)
+BEGIN
+    PRINT 'No hay entrenadores activos; no se hizo ningun cambio.';
+END
+ELSE
+BEGIN
+    /* 1. Clientes sin entrenador valido -> al entrenador con menos clientes */
+    WHILE EXISTS (SELECT 1 FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id
+                  WHERE c.entrenador_id IS NULL OR c.entrenador_id NOT IN (SELECT id FROM @Ent))
+    BEGIN
+        SELECT TOP 1 @cliente = c.usuario_id
+        FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id
+        WHERE c.entrenador_id IS NULL OR c.entrenador_id NOT IN (SELECT id FROM @Ent)
+        ORDER BY c.usuario_id;
+
+        SELECT TOP 1 @destino = t.id
+        FROM @Ent t
+        ORDER BY (SELECT COUNT(*) FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id
+                  WHERE c.entrenador_id = t.id), t.id;
+
+        UPDATE CLIENTE SET entrenador_id = @destino WHERE usuario_id = @cliente;
+        SET @movidos += 1;
+    END
+
+    /* 2. Equilibrar: del que tiene mas al que tiene menos, hasta que la diferencia sea <= 1 */
+    WHILE 1 = 1
+    BEGIN
+        SELECT TOP 1 @origen = t.id,
+               @maximo = (SELECT COUNT(*) FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id WHERE c.entrenador_id = t.id)
+        FROM @Ent t
+        ORDER BY (SELECT COUNT(*) FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id WHERE c.entrenador_id = t.id) DESC, t.id;
+
+        SELECT TOP 1 @destino = t.id,
+               @minimo = (SELECT COUNT(*) FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id WHERE c.entrenador_id = t.id)
+        FROM @Ent t
+        ORDER BY (SELECT COUNT(*) FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id WHERE c.entrenador_id = t.id), t.id;
+
+        IF @maximo - @minimo <= 1 BREAK;
+
+        SELECT TOP 1 @cliente = c.usuario_id
+        FROM CLIENTE c JOIN @Cli x ON x.id = c.usuario_id
+        WHERE c.entrenador_id = @origen
+        ORDER BY c.usuario_id DESC;
+
+        UPDATE CLIENTE SET entrenador_id = @destino WHERE usuario_id = @cliente;
+        SET @movidos += 1;
+    END
+
+    PRINT 'Clientes reasignados: ' + CAST(@movidos AS varchar(10));
+END
+GO
+
+/* ============================================================
+   Membresia de bienvenida para clientes sin membresia
+   Se puede repetir sin problema.
+   ============================================================ */
+
+USE KRO_Training;
+GO
+
+DECLARE @plan INT, @creadas INT = 0;
+
+SELECT TOP 1 @plan = plan_id
+FROM PLAN_MEMBRESIA
+ORDER BY CASE WHEN duracion_meses = 1 THEN 0 ELSE 1 END, duracion_meses, plan_id;
+
+IF @plan IS NULL
+BEGIN
+    PRINT 'No hay planes de membresia; no se creo ninguna.';
+END
+ELSE
+BEGIN
+    INSERT INTO MEMBRESIA (cliente_id, plan_id, fecha_inicio, fecha_fin, estado)
+    SELECT c.usuario_id, @plan, CAST(GETDATE() AS date), DATEADD(MONTH, 1, CAST(GETDATE() AS date)), 'ACTIVA'
+    FROM CLIENTE c
+    JOIN USUARIO u ON u.usuario_id = c.usuario_id
+    JOIN ROL r ON r.rol_id = u.rol_id
+    WHERE r.nombre = 'CLIENTE'
+      AND UPPER(u.estado) = 'ACTIVO'
+      AND NOT EXISTS (SELECT 1 FROM MEMBRESIA m WHERE m.cliente_id = c.usuario_id);
+
+    SET @creadas = @@ROWCOUNT;
+    PRINT 'Membresias de bienvenida creadas: ' + CAST(@creadas AS varchar(10));
+END
 GO

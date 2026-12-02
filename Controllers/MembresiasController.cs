@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRO_Training_Performance.Controllers
 {
+    // RegistrarPago no tenía [Authorize] y se abría sin iniciar sesión.
+    [Authorize(Roles = "ADMINISTRADOR")]
     public class MembresiasController : Controller
     {
         private readonly KroTrainingContext _context;

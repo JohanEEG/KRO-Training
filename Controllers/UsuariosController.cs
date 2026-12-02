@@ -54,7 +54,10 @@ namespace KROTraining.Controllers
             _context.Update(usuario);
             await _context.SaveChangesAsync();
 
-            TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de alta (activado) correctamente.";
+            var reasignados = await ReasignarSiEsEntrenadorAsync(usuario.RolId);
+
+            TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de alta (activado) correctamente." +
+                (reasignados > 0 ? $" Se reasignaron {reasignados} cliente(s) entre los entrenadores." : "");
             return RedirectToAction(nameof(Index));
         }
 
@@ -85,8 +88,20 @@ namespace KROTraining.Controllers
             _context.Update(usuario);
             await _context.SaveChangesAsync();
 
-            TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de baja correctamente.";
+            var reasignados = await ReasignarSiEsEntrenadorAsync(usuario.RolId);
+
+            TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de baja correctamente." +
+                (reasignados > 0 ? $" Se reasignaron {reasignados} cliente(s) entre los entrenadores." : "");
             return RedirectToAction(nameof(Index));
+        }
+
+        // Si el usuario es entrenador, al activarlo o darlo de baja se reparten de nuevo los clientes.
+        private async Task<int> ReasignarSiEsEntrenadorAsync(int rolId)
+        {
+            var esEntrenador = await _context.Rols
+                .AnyAsync(r => r.RolId == rolId && r.Nombre == "ENTRENADOR");
+
+            return esEntrenador ? await EntrenadorHelper.ReasignarClientesAsync(_context) : 0;
         }
 
         [HttpGet]
@@ -192,6 +207,7 @@ namespace KROTraining.Controllers
                 return View(model);
             }
 
+            var rolAnterior = usuario.Rol.Nombre;
             usuario.RolId = rol.RolId;
 
             if (rol.Nombre == "ADMINISTRADOR" &&
@@ -209,12 +225,31 @@ namespace KROTraining.Controllers
             if (rol.Nombre == "CLIENTE" &&
                 usuario.Cliente == null)
             {
-                usuario.Cliente = new Cliente();
+                usuario.Cliente = new Cliente
+                {
+                    BadgeNumero = $"CLI-{usuario.UsuarioId:D5}"
+                };
             }
+
+            int clientesReasignados = 0;
 
             try
             {
                 await _context.SaveChangesAsync();
+
+                if (rol.Nombre == "CLIENTE")
+                {
+                    // Todo cliente nuevo recibe una membresía vigente por 1 mes.
+                    await MembresiaHelper.CrearMembresiaDeBienvenidaAsync(_context, usuario.UsuarioId);
+                    await _context.SaveChangesAsync();
+                }
+
+                // Si cambió el grupo de entrenadores (o hay un cliente nuevo), se reparten los clientes.
+                if (rolAnterior != rol.Nombre &&
+                    (rolAnterior is "ENTRENADOR" or "CLIENTE" || rol.Nombre is "ENTRENADOR" or "CLIENTE"))
+                {
+                    clientesReasignados = await EntrenadorHelper.ReasignarClientesAsync(_context);
+                }
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -238,7 +273,10 @@ namespace KROTraining.Controllers
             }
 
             TempData["MensajeExito"] =
-                "El rol del usuario se guardó correctamente.";
+                "El rol del usuario se guardó correctamente." +
+                (clientesReasignados > 0
+                    ? $" Se reasignaron {clientesReasignados} cliente(s) entre los entrenadores."
+                    : "");
 
             return RedirectToAction(nameof(Index));
         }

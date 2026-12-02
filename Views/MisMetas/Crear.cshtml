@@ -1,0 +1,119 @@
+@model KROTraining.Models.CrearMetaViewModel
+
+@{
+    ViewData["Title"] = "Nueva meta";
+    var pesoActual = ViewBag.PesoActual as decimal?;
+    var hoy = DateTime.Today.ToString("yyyy-MM-dd");
+    var maximo = DateTime.Today.AddYears(2).ToString("yyyy-MM-dd");
+}
+
+<h1 class="kro-page-title">Nueva meta personal</h1>
+
+<p class="kro-page-subtitle">
+    Defina una meta medible para dar seguimiento a su progreso. Los campos con asterisco (*) son obligatorios.
+</p>
+
+<div class="kro-card" style="max-width:850px; margin:0 auto;">
+    <div class="kro-card-title">Datos de la meta</div>
+
+    <form asp-controller="MisMetas" asp-action="Crear" method="post" id="formMeta">
+
+        <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Tipo" class="kro-form-label">Tipo de meta *</label>
+                <select asp-for="Tipo" class="kro-form-control" required id="Tipo">
+                    <option value="">Seleccione un tipo</option>
+                    @foreach (var t in KROTraining.Models.MetaTipos.Nombres)
+                    {
+                        <option value="@t.Key">@t.Value</option>
+                    }
+                </select>
+                <span asp-validation-for="Tipo" style="color:#B42318;"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="ValorObjetivo" class="kro-form-label">
+                    Valor objetivo * <span id="unidad"></span>
+                </label>
+                <input asp-for="ValorObjetivo" type="number" min="1" max="500" step="0.01"
+                       required class="kro-form-control" id="ValorObjetivo" />
+                <small id="ayudaValor">
+                    Seleccione primero el tipo de meta.
+                </small>
+                <span asp-validation-for="ValorObjetivo" style="color:#B42318; display:block;"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="FechaLimite" class="kro-form-label">
+                    Fecha límite <span id="fechaObligatoria"></span>
+                </label>
+                <input asp-for="FechaLimite" type="date" min="@hoy" max="@maximo" class="kro-form-control" id="FechaLimite" />
+                <small>La meta inicia hoy. Para metas de asistencia y sesiones la fecha límite es obligatoria.</small>
+                <span asp-validation-for="FechaLimite" style="color:#B42318; display:block;"></span>
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px; flex-wrap:wrap;">
+            <a asp-controller="MisMetas" asp-action="Index" class="kro-btn kro-btn-outline">Volver</a>
+            <button type="submit" class="kro-btn kro-btn-primary" id="btnGuardar">Guardar meta</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var tipo = document.getElementById('Tipo');
+            var valor = document.getElementById('ValorObjetivo');
+            var ayuda = document.getElementById('ayudaValor');
+            var unidad = document.getElementById('unidad');
+            var fecha = document.getElementById('FechaLimite');
+            var fechaObl = document.getElementById('fechaObligatoria');
+            var pesoActual = '@(pesoActual?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "")';
+
+            function actualizar() {
+                switch (tipo.value) {
+                    case 'ASISTENCIA':
+                        unidad.textContent = '(asistencias)';
+                        valor.min = 1; valor.max = 365; valor.step = 1;
+                        ayuda.textContent = 'Cantidad de veces que asistirá al gimnasio antes de la fecha límite (1 a 365).';
+                        fecha.required = true; fechaObl.textContent = '*';
+                        break;
+                    case 'SESIONES':
+                        unidad.textContent = '(sesiones)';
+                        valor.min = 1; valor.max = 500; valor.step = 1;
+                        ayuda.textContent = 'Cantidad de sesiones de entrenamiento finalizadas antes de la fecha límite (1 a 500).';
+                        fecha.required = true; fechaObl.textContent = '*';
+                        break;
+                    case 'PESO':
+                        unidad.textContent = '(kg)';
+                        valor.min = 20; valor.max = 300; valor.step = 0.01;
+                        ayuda.textContent = pesoActual
+                            ? 'Su último peso registrado es ' + pesoActual + ' kg. Ingrese el peso que desea alcanzar (20 a 300 kg).'
+                            : 'Ingrese el peso que desea alcanzar (20 a 300 kg). Registre sus medidas para ver el avance.';
+                        fecha.required = false; fechaObl.textContent = '';
+                        break;
+                    default:
+                        unidad.textContent = '';
+                        ayuda.textContent = 'Seleccione primero el tipo de meta.';
+                        fecha.required = false; fechaObl.textContent = '';
+                }
+            }
+
+            tipo.addEventListener('change', actualizar);
+            actualizar();
+
+            // Evita envíos duplicados por doble clic.
+            document.getElementById('formMeta').addEventListener('submit', function (e) {
+                if (window.jQuery && jQuery(this).valid && !jQuery(this).valid()) return;
+                var btn = document.getElementById('btnGuardar');
+                if (btn.disabled) { e.preventDefault(); return; }
+                btn.disabled = true;
+                btn.textContent = 'Guardando...';
+            });
+        })();
+    </script>
+}

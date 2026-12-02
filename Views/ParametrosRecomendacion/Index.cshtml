@@ -1,0 +1,109 @@
+@model KROTraining.Models.ParametrosRecomendacionViewModel
+
+@{
+    ViewData["Title"] = "Parámetros de recomendaciones";
+}
+
+<h1 class="kro-page-title">Parámetros de recomendaciones</h1>
+
+<p class="kro-page-subtitle">
+    Ajuste los criterios que el sistema utiliza para recomendar rutinas a los clientes.
+</p>
+
+<partial name="_Mensajes" />
+
+@if (Model.UsaValoresPorDefecto)
+{
+    <div role="status"
+         style="background:#FFF8E1; color:#7A4F01; border-left:4px solid #F59E0B;
+                padding:16px; border-radius:8px; margin-bottom:20px;">
+        Actualmente se usan los valores por defecto. Guarde la configuración para registrarla.
+    </div>
+}
+
+<div class="kro-card" style="max-width:850px; margin:0 auto;">
+    <div class="kro-card-title">Criterios del modelo</div>
+
+    <p>
+        Cada rutina recibe un puntaje de 0 a 100 que combina tres criterios. Los pesos de los criterios deben sumar <strong>100</strong>.
+    </p>
+
+    <form asp-controller="ParametrosRecomendacion" asp-action="Index" method="post" id="formParametros">
+
+        <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="PesoObjetivo" class="kro-form-label"></label>
+                <input asp-for="PesoObjetivo" type="number" min="0" max="100" step="1" required class="kro-form-control js-peso" />
+                <small>Coincidencia entre el objetivo del cliente y el de la rutina.</small>
+                <span asp-validation-for="PesoObjetivo" style="color:#B42318; display:block;"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="PesoNivel" class="kro-form-label"></label>
+                <input asp-for="PesoNivel" type="number" min="0" max="100" step="1" required class="kro-form-control js-peso" />
+                <small>Cercanía entre el nivel del cliente y el de la rutina.</small>
+                <span asp-validation-for="PesoNivel" style="color:#B42318; display:block;"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="PesoCalificacion" class="kro-form-label"></label>
+                <input asp-for="PesoCalificacion" type="number" min="0" max="100" step="1" required class="kro-form-control js-peso" />
+                <small>Promedio de calificaciones que los clientes dieron a la rutina.</small>
+                <span asp-validation-for="PesoCalificacion" style="color:#B42318; display:block;"></span>
+            </div>
+
+            <div class="col-12">
+                <strong>Suma de pesos: <span id="sumaPesos">—</span> / 100</strong>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="PuntajeMinimo" class="kro-form-label"></label>
+                <input asp-for="PuntajeMinimo" type="number" min="0" max="100" step="1" required class="kro-form-control" />
+                <small>Solo se recomiendan rutinas con un puntaje igual o mayor.</small>
+                <span asp-validation-for="PuntajeMinimo" style="color:#B42318; display:block;"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="MaxRecomendaciones" class="kro-form-label"></label>
+                <input asp-for="MaxRecomendaciones" type="number" min="1" max="10" step="1" required class="kro-form-control" />
+                <small>Cantidad máxima de rutinas sugeridas cada vez que se generan recomendaciones (1 a 10).</small>
+                <span asp-validation-for="MaxRecomendaciones" style="color:#B42318; display:block;"></span>
+            </div>
+
+            <div class="col-12">
+                <label style="display:flex; gap:8px; align-items:center;">
+                    <input asp-for="ExcluirAsignadas" type="checkbox" />
+                    <span>Excluir rutinas que el cliente ya tiene asignadas</span>
+                </label>
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; margin-top:24px;">
+            <button type="submit" class="kro-btn kro-btn-primary" id="btnGuardar">Guardar parámetros</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var campos = document.querySelectorAll('.js-peso');
+            var suma = document.getElementById('sumaPesos');
+            function recalcular() {
+                var total = 0;
+                campos.forEach(function (c) { total += parseInt(c.value || '0', 10) || 0; });
+                suma.textContent = total;
+                suma.style.color = total === 100 ? '#1B5E20' : '#B42318';
+            }
+            campos.forEach(function (c) { c.addEventListener('input', recalcular); });
+            recalcular();
+
+            document.getElementById('formParametros').addEventListener('submit', function (e) {
+                if (window.jQuery && jQuery(this).valid && !jQuery(this).valid()) return;
+                var btn = document.getElementById('btnGuardar');
+                if (btn.disabled) { e.preventDefault(); return; }
+                btn.disabled = true;
+            });
+        })();
+    </script>
+}

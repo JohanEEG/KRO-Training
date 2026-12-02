@@ -1,0 +1,97 @@
+@model KROTraining.Models.AdquirirMembresiaViewModel
+
+@{
+    ViewData["Title"] = "Adquirir membresía";
+    var puedeComprar = KROTraining.Models.MembresiaHelper.PuedeComprar(Model.Estado);
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CR");
+    var nombresMetodo = new Dictionary<string, string>
+    {
+        ["TARJETA"] = "Tarjeta",
+        ["SINPE"] = "SINPE Móvil",
+        ["TRANSFERENCIA"] = "Transferencia",
+        ["EFECTIVO"] = "Efectivo (en recepción)"
+    };
+}
+
+<h1 class="kro-page-title">Adquirir membresía</h1>
+
+<p class="kro-page-subtitle">
+    Elija un plan para activar su membresía a partir de hoy.
+</p>
+
+<div class="kro-actions" style="margin-bottom:20px; flex-wrap:wrap;">
+    <a asp-controller="MiMembresia" asp-action="Index" class="kro-btn kro-btn-outline">Estado de mi membresía</a>
+</div>
+
+@if (!puedeComprar)
+{
+    <div class="kro-card">
+        <p role="status">
+            Ya tiene una membresía vigente hasta el <strong>@Model.Estado.FechaFin?.ToString("dd/MM/yyyy")</strong>.
+            Podrá adquirir una nueva cuando venza.
+        </p>
+    </div>
+}
+else if (!Model.Planes.Any())
+{
+    <div class="kro-card">
+        <p role="status">No hay planes de membresía disponibles en este momento. Consulte en recepción.</p>
+    </div>
+}
+else
+{
+    <div class="kro-card" style="max-width:850px; margin:0 auto;">
+        <div class="kro-card-title">Planes disponibles</div>
+
+        <form asp-controller="MiMembresia" asp-action="Adquirir" method="post" id="formAdquirir">
+            <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
+            <fieldset style="border:0; padding:0; margin:0 0 20px;">
+                <legend class="kro-form-label">Plan *</legend>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                    @foreach (var p in Model.Planes)
+                    {
+                        <label style="display:flex; gap:10px; align-items:flex-start; border:1px solid #E5E7EB; border-radius:10px; padding:14px; cursor:pointer;">
+                            <input type="radio" name="PlanId" value="@p.PlanId" checked="@(Model.PlanId == p.PlanId)" required />
+                            <span>
+                                <strong>@p.Nombre</strong><br />
+                                @p.DuracionMeses @(p.DuracionMeses == 1 ? "mes" : "meses")<br />
+                                <span style="font-size:18px; font-weight:700;">₡@p.Precio.ToString("N0", cultura)</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <div class="kro-form-group" style="max-width:360px;">
+                <label for="MetodoPago" class="kro-form-label">Método de pago *</label>
+                <select id="MetodoPago" name="MetodoPago" class="kro-form-control" required>
+                    <option value="">Seleccione un método</option>
+                    @foreach (var m in KROTraining.Models.MembresiaHelper.MetodosPago)
+                    {
+                        <option value="@m" selected="@(Model.MetodoPago == m)">@nombresMetodo[m]</option>
+                    }
+                </select>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; margin-top:24px;">
+                <button type="submit" class="kro-btn kro-btn-primary" id="btnComprar">Adquirir membresía</button>
+            </div>
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var f = document.getElementById('formAdquirir');
+            if (!f) return;
+            f.addEventListener('submit', function (e) {
+                var b = document.getElementById('btnComprar');
+                if (b.disabled) { e.preventDefault(); return; }
+                b.disabled = true;
+                b.textContent = 'Procesando...';
+            });
+        })();
+    </script>
+}

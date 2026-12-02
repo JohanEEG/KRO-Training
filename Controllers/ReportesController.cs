@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRO_Training_Performance.Controllers
 {
+    // Index, Desercion y Exportar no tenían [Authorize] y se abrían sin iniciar sesión.
+    [Authorize(Roles = "ADMINISTRADOR")]
     public class ReportesController : Controller
     {
         private readonly KroTrainingContext _context;
@@ -14,14 +16,16 @@ namespace KRO_Training_Performance.Controllers
             _context = context;
         }
 
+        // no existe Views/Reportes/Index.cshtml (daba error 500); se envía al reporte de estadísticas.
         public IActionResult Index()
         {
-            return View();
+            return RedirectToAction(nameof(Estadisticas));
         }
 
+        // la vista se llama RiesgoDesercion.cshtml; con View() daba error 500.
         public IActionResult Desercion()
         {
-            return View();
+            return View("RiesgoDesercion");
         }
 
         // Solo administrador. ini/fin vienen del formulario (yyyy-MM-dd); por defecto, mes actual hasta hoy.

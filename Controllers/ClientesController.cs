@@ -9,6 +9,8 @@ using System.Security.Claims;
 
 namespace KROTraining.Controllers
 {
+    // el controlador no tenía [Authorize]; cualquiera (incluso sin sesión) podía ver y modificar clientes.
+    [Authorize(Roles = "ADMINISTRADOR,ENTRENADOR")]
     public class ClientesController : Controller
     {
         private readonly KroTrainingContext _context;
@@ -126,6 +128,7 @@ namespace KROTraining.Controllers
 
             var cliente = await _context.Clientes
                 .Include(c => c.Usuario)
+                .Include(c => c.Entrenador!).ThenInclude(e => e.Usuario)
                 .FirstOrDefaultAsync(m => m.UsuarioId == id);
 
             if (cliente == null) return NotFound();
@@ -134,50 +137,159 @@ namespace KROTraining.Controllers
         }
 
         // GET: Clientes/Crear
-        public IActionResult Crear()
+        public async Task<IActionResult> Crear()
         {
+            await CargarEntrenadoresAsync();
             return View();
+        }
+
+        private async Task CargarEntrenadoresAsync() =>
+            ViewBag.Entrenadores = await EntrenadorHelper.ListarActivosAsync(_context);
+
+        private int? UsuarioActualId() =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+        // Entrenador del cliente: si lo crea un entrenador, queda asignado a él; si lo crea el
+        // administrador, el que elija o, si no elige, el entrenador activo con menos clientes.
+        private async Task<int?> ResolverEntrenadorAsync(int? entrenadorElegido)
+        {
+            if (User.IsInRole("ENTRENADOR"))
+            {
+                var yo = UsuarioActualId();
+                if (yo.HasValue && await EntrenadorHelper.EsEntrenadorActivoAsync(_context, yo.Value))
+                    return yo;
+            }
+
+            if (entrenadorElegido.HasValue)
+            {
+                if (await EntrenadorHelper.EsEntrenadorActivoAsync(_context, entrenadorElegido.Value))
+                    return entrenadorElegido;
+
+                ModelState.AddModelError("EntrenadorId", "Seleccione un entrenador activo.");
+                return null;
+            }
+
+            return await EntrenadorHelper.ElegirEntrenadorConMenosClientesAsync(_context);
         }
 
         // POST: Clientes/Crear
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Crear(string Nombre, string PrimerApellido, string SegundoApellido, string Cedula, string BadgeNumero, string Telefono, string Correo)
+        // los parámetros eran 'string' no anulables; con <Nullable>enable</Nullable> MVC los trata como
+        // obligatorios, así que dejar vacío un campo opcional (segundo apellido, badge, teléfono) impedía
+        // registrar el cliente sin mostrar ningún error.
+        public async Task<IActionResult> Crear(string? Nombre, string? PrimerApellido, string? SegundoApellido, string? Cedula, string? BadgeNumero, string? Telefono, string? Correo,
+            string? ContactoEmergencia, string? Padecimientos, string? Alergias, string? Medicamentos, int? EntrenadorId)
         {
+            var entrenadorAsignado = await ResolverEntrenadorAsync(EntrenadorId);
+
+            // sin validación en el servidor, textos largos o correos/badges repetidos daban error 500.
+            if (string.IsNullOrWhiteSpace(PrimerApellido))
+                ModelState.AddModelError("PrimerApellido", "Ingrese el primer apellido.");
+            if (string.IsNullOrWhiteSpace(Cedula))
+                ModelState.AddModelError("Cedula", "Ingrese la cédula.");
+
+            string nombreCompleto = $"{Nombre?.Trim()} {PrimerApellido?.Trim()} {SegundoApellido?.Trim()}".Trim();
+            await ValidarDatosClienteAsync(
+                string.IsNullOrWhiteSpace(Nombre) ? null : nombreCompleto,
+                Cedula, BadgeNumero, Telefono, Correo, null);
+
             if (ModelState.IsValid)
             {
-                string nombreCompleto = $"{Nombre} {PrimerApellido} {SegundoApellido}".Trim();
-
-                // 1. Crear registro en la tabla USUARIO (incluye Cédula)
-                var nuevoUsuario = new Usuario
+                await using var transaccion = await _context.Database.BeginTransactionAsync();
+                try
                 {
-                    Nombre = nombreCompleto,
-                    Cedula = Cedula,
-                    Correo = Correo,
-                    Telefono = Telefono,
-                    ContrasenaHash = "Temp123!",
-                    Estado = "Activo",
-                    FechaRegistro = DateTime.Now,
-                    RolId = 3 // ID del Rol Cliente
-                };
+                    // 1. Crear registro en la tabla USUARIO (incluye Cédula)
+                    var nuevoUsuario = new Usuario
+                    {
+                        Nombre = nombreCompleto,
+                        Cedula = Limpiar(Cedula),
+                        Correo = Correo.Trim(),
+                        Telefono = Limpiar(Telefono),
+                        ContrasenaHash = "Temp123!",
+                        Estado = "ACTIVO",
+                        FechaRegistro = DateTime.Now,
+                        RolId = 3 // ID del Rol Cliente
+                    };
 
-                _context.Usuarios.Add(nuevoUsuario);
-                await _context.SaveChangesAsync();
+                    _context.Usuarios.Add(nuevoUsuario);
+                    await _context.SaveChangesAsync();
 
-                // 2. Crear registro en la tabla CLIENTE (incluye BadgeNumero)
-                var nuevoCliente = new Cliente
+                    // 2. Crear registro en la tabla CLIENTE (incluye BadgeNumero y perfil de salud)
+                    var nuevoCliente = new Cliente
+                    {
+                        UsuarioId = nuevoUsuario.UsuarioId,
+                        // badge_numero es UNIQUE y SQL Server solo admite un NULL: si no se indica,
+                        // se genera igual que en el registro desde el login (CLI-00012).
+                        BadgeNumero = Limpiar(BadgeNumero) ?? $"CLI-{nuevoUsuario.UsuarioId:D5}",
+                        ContactoEmergencia = Limpiar(ContactoEmergencia),
+                        Padecimientos = Limpiar(Padecimientos),
+                        Alergias = Limpiar(Alergias),
+                        Medicamentos = Limpiar(Medicamentos),
+                        EntrenadorId = entrenadorAsignado
+                    };
+
+                    _context.Clientes.Add(nuevoCliente);
+
+                    // Todo cliente nuevo recibe una membresía vigente por 1 mes.
+                    await MembresiaHelper.CrearMembresiaDeBienvenidaAsync(_context, nuevoUsuario.UsuarioId);
+
+                    await _context.SaveChangesAsync();
+                    await transaccion.CommitAsync();
+
+                    return RedirigirSegunRol();
+                }
+                catch (DbUpdateException)
                 {
-                    UsuarioId = nuevoUsuario.UsuarioId,
-                    BadgeNumero = BadgeNumero
-                };
-
-                _context.Clientes.Add(nuevoCliente);
-                await _context.SaveChangesAsync();
-
-                return RedirigirSegunRol();
+                    await transaccion.RollbackAsync();
+                    ModelState.AddModelError(string.Empty, "No se pudo registrar el cliente. Verifique que el correo y el badge no estén registrados e intente nuevamente.");
+                }
             }
 
+            await CargarEntrenadoresAsync();
             return View();
+        }
+
+        private static string? Limpiar(string? valor) =>
+            string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+        // validación de servidor compartida por Crear y Editar (límites de las columnas y duplicados).
+        private async Task ValidarDatosClienteAsync(string? nombre, string? cedula, string? badge, string? telefono, string? correo, int? usuarioIdActual)
+        {
+            var idActual = usuarioIdActual ?? 0;
+
+            if (string.IsNullOrWhiteSpace(nombre))
+                ModelState.AddModelError("Nombre", "Ingrese el nombre.");
+            else if (nombre.Trim().Length > 150)
+                ModelState.AddModelError("Nombre", "El nombre completo no puede superar los 150 caracteres.");
+
+            if (string.IsNullOrWhiteSpace(correo))
+                ModelState.AddModelError("Correo", "Ingrese el correo electrónico.");
+            else if (correo.Trim().Length > 150)
+                ModelState.AddModelError("Correo", "El correo no puede superar los 150 caracteres.");
+            else if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(correo.Trim()))
+                ModelState.AddModelError("Correo", "Ingrese un correo electrónico válido.");
+            else
+            {
+                var c = correo.Trim();
+                if (await _context.Usuarios.AnyAsync(u => u.Correo == c && u.UsuarioId != idActual))
+                    ModelState.AddModelError("Correo", "Ya existe un usuario registrado con ese correo.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(cedula) && cedula.Trim().Length > 20)
+                ModelState.AddModelError("Cedula", "La cédula no puede superar los 20 caracteres.");
+
+            if (!string.IsNullOrWhiteSpace(telefono) && telefono.Trim().Length > 30)
+                ModelState.AddModelError("Telefono", "El teléfono no puede superar los 30 caracteres.");
+
+            if (!string.IsNullOrWhiteSpace(badge))
+            {
+                var b = badge.Trim();
+                if (b.Length > 50)
+                    ModelState.AddModelError("BadgeNumero", "El badge no puede superar los 50 caracteres.");
+                else if (await _context.Clientes.AnyAsync(cl => cl.BadgeNumero == b && cl.UsuarioId != idActual))
+                    ModelState.AddModelError("BadgeNumero", "Ya existe un cliente con ese número de badge.");
+            }
         }
 
         // GET: Clientes/Editar/5
@@ -191,37 +303,59 @@ namespace KROTraining.Controllers
 
             if (cliente == null) return NotFound();
 
+            await CargarEntrenadoresAsync();
             return View(cliente);
         }
 
         // POST: Clientes/Editar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Editar(int UsuarioId, string Nombre, string Cedula, string BadgeNumero, string Telefono, string Correo)
+        public async Task<IActionResult> Editar(int UsuarioId, string? Nombre, string? Cedula, string? BadgeNumero, string? Telefono, string? Correo,
+            string? ContactoEmergencia, string? Padecimientos, string? Alergias, string? Medicamentos, int? EntrenadorId)
         {
             var cliente = await _context.Clientes
                 .Include(c => c.Usuario)
                 .FirstOrDefaultAsync(c => c.UsuarioId == UsuarioId);
 
-            if (cliente != null)
+            // antes devolvía View(null) y la vista fallaba con un id inexistente.
+            if (cliente == null) return NotFound();
+
+            await ValidarDatosClienteAsync(Nombre, Cedula, BadgeNumero, Telefono, Correo, UsuarioId);
+
+            // Entrenador asignado (vacío = sin asignar).
+            if (EntrenadorId.HasValue && !await EntrenadorHelper.EsEntrenadorActivoAsync(_context, EntrenadorId.Value))
+                ModelState.AddModelError("EntrenadorId", "Seleccione un entrenador activo.");
+            else
+                cliente.EntrenadorId = EntrenadorId;
+
+            // Se aplican los valores (también para volver a mostrarlos si hay errores).
+            cliente.Usuario.Nombre = Nombre?.Trim() ?? "";
+            cliente.Usuario.Cedula = Limpiar(Cedula);
+            cliente.Usuario.Telefono = Limpiar(Telefono);
+            cliente.Usuario.Correo = Correo?.Trim() ?? "";
+            cliente.BadgeNumero = Limpiar(BadgeNumero) ?? $"CLI-{cliente.UsuarioId:D5}";
+            cliente.ContactoEmergencia = Limpiar(ContactoEmergencia);
+            cliente.Padecimientos = Limpiar(Padecimientos);
+            cliente.Alergias = Limpiar(Alergias);
+            cliente.Medicamentos = Limpiar(Medicamentos);
+
+            if (!ModelState.IsValid)
             {
-                if (cliente.Usuario != null)
-                {
-                    cliente.Usuario.Nombre = Nombre;
-                    cliente.Usuario.Cedula = Cedula;
-                    cliente.Usuario.Telefono = Telefono;
-                    cliente.Usuario.Correo = Correo;
-                }
-
-                cliente.BadgeNumero = BadgeNumero;
-
-                _context.Update(cliente);
-                await _context.SaveChangesAsync();
-
-                return RedirigirSegunRol();
+                await CargarEntrenadoresAsync();
+                return View(cliente);
             }
 
-            return View(cliente);
+            try
+            {
+                await _context.SaveChangesAsync();
+                return RedirigirSegunRol();
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(string.Empty, "No se pudieron guardar los cambios. Intente nuevamente.");
+                await CargarEntrenadoresAsync();
+                return View(cliente);
+            }
         }
 
         // POST: Clientes/Desactivar/5
@@ -229,6 +363,9 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Desactivar(int id)
         {
+            // antes buscaba en todos los usuarios; un entrenador podía desactivar al administrador.
+            if (!await _context.Clientes.AnyAsync(c => c.UsuarioId == id)) return NotFound();
+
             var usuario = await _context.Usuarios.FindAsync(id);
             if (usuario != null)
             {
@@ -244,6 +381,8 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Reactivar(int id)
         {
+            if (!await _context.Clientes.AnyAsync(c => c.UsuarioId == id)) return NotFound();
+
             var usuario = await _context.Usuarios.FindAsync(id);
             if (usuario != null)
             {

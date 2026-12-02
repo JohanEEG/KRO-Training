@@ -1,0 +1,70 @@
+@model List<KROTraining.Models.RecomendacionItemViewModel>
+
+@{
+    ViewData["Title"] = "Mis recomendaciones";
+}
+
+<h1 class="kro-page-title">Mis recomendaciones</h1>
+
+<p class="kro-page-subtitle">
+    Rutinas recomendadas por el sistema y validadas por su entrenador. Califíquelas para mejorar futuras sugerencias.
+</p>
+
+<partial name="_Mensajes" />
+
+@if (!Model.Any())
+{
+    <div class="kro-card">
+        <p role="status">Aún no tiene recomendaciones de rutinas.</p>
+    </div>
+}
+else
+{
+    <div class="kro-card">
+        <div class="kro-table-container">
+            <table class="kro-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Rutina</th>
+                        <th scope="col">Objetivo / Nivel</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Validada por</th>
+                        <th scope="col">Mi calificación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@r.Rutina</strong>
+                                @if (!string.IsNullOrWhiteSpace(r.Descripcion))
+                                {
+                                    <small style="display:block; color:#6B7280;">@r.Descripcion</small>
+                                }
+                            </td>
+                            <td>@(r.Objetivo ?? "—") / @(r.Nivel ?? "—")</td>
+                            <td>@r.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td>@(r.RevisadaPor ?? "—")</td>
+                            <td>
+                                @if (r.Calificacion.HasValue)
+                                {
+                                    <span aria-label="@r.Calificacion de 5">@(new string('★', r.Calificacion.Value))@(new string('☆', 5 - r.Calificacion.Value))</span>
+                                    @if (!string.IsNullOrWhiteSpace(r.Comentario))
+                                    {
+                                        <small style="display:block; color:#6B7280;">“@r.Comentario”</small>
+                                    }
+                                }
+                                else
+                                {
+                                    <a asp-controller="MisRecomendaciones" asp-action="Calificar" asp-route-id="@r.RecomendacionId"
+                                       class="kro-btn kro-btn-small kro-btn-primary">Calificar</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

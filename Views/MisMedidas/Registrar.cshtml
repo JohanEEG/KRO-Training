@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "Registrar mis medidas";
+    var medidaHoy = ViewBag.MedidaHoy as KROTraining.Models.MedidaCorporal;
 }
 
 <div class="kro-page-title">
@@ -23,6 +24,31 @@
     </div>
 }
 
+@if (medidaHoy != null)
+{
+    <div class="kro-card" style="max-width:850px; margin:0 auto 20px;">
+        <div class="kro-card-title">Medidas de hoy</div>
+
+        <div asp-validation-summary="ModelOnly" role="alert" style="color:#B42318; margin-bottom:12px;"></div>
+
+        <p role="status">
+            Ya hay medidas registradas hoy (@medidaHoy.Fecha.ToString("dd/MM/yyyy HH:mm")).
+            Solo se permite un registro por día; podrá registrar nuevas medidas a partir de mañana.
+        </p>
+
+        <p>
+            Peso: <strong>@medidaHoy.Peso.ToString("0.##") kg</strong> ·
+            Estatura: <strong>@medidaHoy.Estatura.ToString("0.00") m</strong>
+            @if (medidaHoy.Cintura.HasValue) { <span> · Cintura: <strong>@medidaHoy.Cintura.Value.ToString("0.##") cm</strong></span> }
+            @if (medidaHoy.Cadera.HasValue) { <span> · Cadera: <strong>@medidaHoy.Cadera.Value.ToString("0.##") cm</strong></span> }
+            @if (medidaHoy.Brazo.HasValue) { <span> · Brazo: <strong>@medidaHoy.Brazo.Value.ToString("0.##") cm</strong></span> }
+        </p>
+
+        <a asp-controller="MisMedidas" asp-action="Evolucion" class="kro-btn kro-btn-primary">Ver mi evolución</a>
+    </div>
+}
+else
+{
 <div class="kro-card" style="max-width:850px; margin:0 auto;">
     <div class="kro-card-title">
         Mis medidas
@@ -137,6 +163,7 @@
         </div>
     </form>
 </div>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

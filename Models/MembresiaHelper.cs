@@ -17,6 +17,40 @@ public static class MembresiaHelper
 {
     public const int DiasAviso = 7;
 
+    public static readonly string[] MetodosPago = { "TARJETA", "SINPE", "TRANSFERENCIA", "EFECTIVO" };
+
+    // Todo cliente nuevo recibe una membresía vigente por 1 mes (solo si nunca ha tenido una).
+    // Usa el plan de 1 mes; si no existe, el plan más corto. No llama a SaveChanges.
+    public static async Task CrearMembresiaDeBienvenidaAsync(KroTrainingContext context, int clienteId)
+    {
+        if (await context.Membresia.AnyAsync(m => m.ClienteId == clienteId))
+            return;
+
+        var plan = await context.PlanMembresia
+            .AsNoTracking()
+            .OrderBy(p => p.DuracionMeses == 1 ? 0 : 1)
+            .ThenBy(p => p.DuracionMeses)
+            .ThenBy(p => p.PlanId)
+            .FirstOrDefaultAsync();
+
+        if (plan == null)
+            return;
+
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        context.Membresia.Add(new Membresium
+        {
+            ClienteId = clienteId,
+            PlanId = plan.PlanId,
+            FechaInicio = hoy,
+            FechaFin = hoy.AddMonths(1),
+            Estado = "ACTIVA"
+        });
+    }
+
+    // Solo se puede comprar una membresía cuando no hay una vigente (vencida o inexistente).
+    public static bool PuedeComprar(MembresiaEstadoViewModel estado) =>
+        estado.Estado == "VENCIDA" || estado.Estado == "INEXISTENTE";
+
     public static async Task<MembresiaEstadoViewModel> ObtenerEstadoAsync(KroTrainingContext context, int clienteId)
     {
         var hoy = DateOnly.FromDateTime(DateTime.Today);

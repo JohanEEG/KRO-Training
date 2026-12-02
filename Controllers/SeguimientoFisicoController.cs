@@ -301,11 +301,19 @@ namespace KRO_Training_Performance.Controllers
 
                         _context.EvaluacionFisicas.Add(evaluacion);
 
+                        // El peso y la estatura también quedan en el historial de medidas del cliente
+                        // (Mis medidas / Mi evolución). Máximo una medida por cliente al día.
+                        var actualizoMedida = await MedidaCorporalHelper.GuardarPesoYEstaturaDelDiaAsync(
+                            _context, model.ClienteId!.Value, model.Peso!.Value, model.Estatura!.Value, fechaRegistroInicial);
+
                         await _context.SaveChangesAsync();
                         await transaccion.CommitAsync();
 
                         TempData["MensajeExito"] =
-                            "La evaluación física inicial se registró correctamente.";
+                            "La evaluación física inicial se registró correctamente. " +
+                            (actualizoMedida
+                                ? "El cliente ya tenía medidas de hoy: se actualizaron su peso y estatura."
+                                : "El peso y la estatura se agregaron a las medidas del cliente.");
 
                         return RedirectToAction(
                             nameof(RegistrarEvaluacionInicial));
@@ -518,11 +526,19 @@ namespace KRO_Training_Performance.Controllers
 
                 _context.EvaluacionFisicas.Add(evaluacion);
 
+                // El peso y la estatura también quedan en el historial de medidas del cliente
+                // (Mis medidas / Mi evolución). Máximo una medida por cliente al día.
+                var actualizoMedida = await MedidaCorporalHelper.GuardarPesoYEstaturaDelDiaAsync(
+                    _context, cliente.UsuarioId, model.Peso!.Value, model.Estatura!.Value, fechaRegistro);
+
                 await _context.SaveChangesAsync();
                 await transaccion.CommitAsync();
 
                 TempData["MensajeExito"] =
-                    "La evaluación física periódica se registró correctamente.";
+                    "La evaluación física periódica se registró correctamente. " +
+                    (actualizoMedida
+                        ? "El cliente ya tenía medidas de hoy: se actualizaron su peso y estatura."
+                        : "El peso y la estatura se agregaron a las medidas del cliente.");
 
                 return RedirectToAction(
                     nameof(ProgresoFisico),

@@ -32,6 +32,8 @@
 <div class="kro-page-title">Mi membresía</div>
 <p class="kro-page-subtitle">Consulte la vigencia y la fecha de vencimiento de su membresía.</p>
 
+<partial name="_Mensajes" />
+
 <div class="kro-actions" style="margin-bottom:20px; flex-wrap:wrap;">
     <a href="/ControlAsistencia/RegistrarIngreso" class="kro-btn kro-btn-outline">Registrar ingreso</a>
     <a href="/Cuenta/Perfil" class="kro-btn kro-btn-outline">Mi perfil</a>
@@ -44,7 +46,7 @@
     {
         <p><span class="m-badge m-gris">Sin membresía</span></p>
         <p>@Model.Mensaje</p>
-        <a href="/Membresias/RegistrarPago" class="m-btn-azul">Adquirir membresía</a>
+        <a asp-controller="MiMembresia" asp-action="Adquirir" class="m-btn-azul">Adquirir membresía</a>
     }
     else
     {
@@ -74,11 +76,17 @@
             <div class="m-dato"><span>Días restantes</span><strong>@Model.DiasRestantes</strong></div>
         }
 
-        @if (Model.Estado != "VIGENTE")
+        @if (Model.Estado == "VENCIDA")
         {
             <div style="margin-top:20px;">
-                <a href="/Membresias/RegistrarPago" class="m-btn-azul">Pagar / renovar membresía</a>
+                <a asp-controller="MiMembresia" asp-action="Adquirir" class="m-btn-azul">Adquirir nueva membresía</a>
             </div>
+        }
+        else if (Model.Estado == "POR_VENCER")
+        {
+            <p style="margin-top:20px; color:#6B7280;">
+                Podrá adquirir una nueva membresía cuando esta venza (@Model.FechaFin?.ToString("dd/MM/yyyy")).
+            </p>
         }
     }
 </div>

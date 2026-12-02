@@ -33,6 +33,9 @@ namespace KROTraining.Controllers
             if (!clienteId.HasValue)
                 return Forbid();
 
+            // Regla: una medida por cliente al día.
+            ViewBag.MedidaHoy = await MedidaCorporalHelper.ObtenerMedidaDeHoyAsync(_context, clienteId.Value);
+
             return View(new RegistrarMedidasViewModel());
         }
 
@@ -47,6 +50,17 @@ namespace KROTraining.Controllers
             if (!clienteId.HasValue)
                 return Forbid();
 
+            // Regla: una medida por cliente al día (se revisa antes que el resto de validaciones).
+            var medidaExistente = await MedidaCorporalHelper.ObtenerMedidaDeHoyAsync(_context, clienteId.Value);
+            if (medidaExistente != null)
+            {
+                ViewBag.MedidaHoy = medidaExistente;
+                ModelState.Clear();
+                ModelState.AddModelError(string.Empty,
+                    "Ya hay medidas registradas hoy. Puede registrar nuevas medidas a partir de mañana.");
+                return View(model);
+            }
+
             ValidarDecimales(model.Peso, nameof(model.Peso));
             ValidarDecimales(model.Estatura, nameof(model.Estatura));
             ValidarDecimales(model.Cintura, nameof(model.Cintura));
@@ -55,6 +69,20 @@ namespace KROTraining.Controllers
 
             if (!ModelState.IsValid)
                 return View(model);
+
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+
+            // Regla: una medida por cliente al día (también cuenta la registrada por su entrenador).
+            var medidaHoy = await MedidaCorporalHelper.ObtenerMedidaDeHoyAsync(_context, clienteId.Value);
+            if (medidaHoy != null)
+            {
+                await transaccion.RollbackAsync();
+                ViewBag.MedidaHoy = medidaHoy;
+                ModelState.AddModelError(string.Empty,
+                    "Ya hay medidas registradas hoy. Puede registrar nuevas medidas a partir de mañana.");
+                return View(model);
+            }
 
             var medida = new MedidaCorporal
             {
@@ -71,6 +99,7 @@ namespace KROTraining.Controllers
             {
                 _context.MedidasCorporales.Add(medida);
                 await _context.SaveChangesAsync();
+                await transaccion.CommitAsync();
 
                 TempData["MensajeExito"] =
                     "Sus medidas corporales se registraron correctamente.";

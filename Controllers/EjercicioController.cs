@@ -1,9 +1,14 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using KROTraining.Models;
 
 namespace KROTraining.Controllers
 {
+    // el controlador no tenía [Authorize] (cualquiera podía crear ejercicios y subir archivos)
+    // y no tiene vistas propias (Views/Ejercicio no existe → error 500). Las pantallas de
+    // ejercicios viven en MultimediaController, así que los GET redirigen allí.
+    [Authorize(Roles = "ADMINISTRADOR,ENTRENADOR")]
     public class EjercicioController : Controller
     {
         private readonly KroTrainingContext _context;
@@ -16,24 +21,15 @@ namespace KROTraining.Controllers
         }
 
         // GET: Ejercicio/Index
-        public async Task<IActionResult> Index(string busqueda)
+        public IActionResult Index(string busqueda)
         {
-            var query = _context.Ejercicios
-                .Include(e => e.MultimediaEjercicios)
-                .AsQueryable();
-
-            if (!string.IsNullOrEmpty(busqueda))
-            {
-                query = query.Where(e => e.Nombre.Contains(busqueda) || e.GrupoMuscular.Contains(busqueda));
-            }
-
-            return View(await query.ToListAsync());
+            return RedirectToAction("Index", "Multimedia", new { buscar = busqueda });
         }
 
         // GET: Ejercicio/Crear (HU-15)
         public IActionResult Crear()
         {
-            return View();
+            return RedirectToAction("CrearEjercicio", "Multimedia");
         }
 
         // POST: Ejercicio/Crear (HU-15 y HU-16)
@@ -81,7 +77,7 @@ namespace KROTraining.Controllers
 
                 return RedirectToAction(nameof(Index));
             }
-            return View(ejercicio);
+            return RedirectToAction("CrearEjercicio", "Multimedia");
         }
     }
 }

@@ -1,0 +1,97 @@
+@model KROTraining.Models.Cliente
+
+@{
+    ViewData["Title"] = "Ficha del cliente";
+    var u = Model.Usuario;
+    string Valor(string? v) => string.IsNullOrWhiteSpace(v) ? "No registrado" : v;
+}
+
+<h1 class="kro-page-title">Ficha del cliente</h1>
+
+<p class="kro-page-subtitle">
+    Expediente y ficha médica de @u.Nombre.
+</p>
+
+<div class="kro-actions" style="margin-bottom:20px; flex-wrap:wrap;">
+    <a href="javascript:history.back()" class="kro-btn kro-btn-outline">Volver</a>
+    <a asp-action="Editar" asp-route-id="@Model.UsuarioId" class="kro-btn kro-btn-primary">Editar cliente</a>
+</div>
+
+<div class="kro-card" style="margin-bottom:20px;">
+    <div class="kro-card-title">Datos generales</div>
+
+    <div class="kro-form-grid">
+        <div class="kro-form-group">
+            <span class="kro-form-label">Nombre</span>
+            <div>@u.Nombre</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Cédula</span>
+            <div>@Valor(u.Cedula)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Badge</span>
+            <div>@Valor(Model.BadgeNumero)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Correo</span>
+            <div style="word-break:break-all;">@u.Correo</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Teléfono</span>
+            <div>@Valor(u.Telefono)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Estado</span>
+            <div>
+                @if (string.Equals(u.Estado, "ACTIVO", StringComparison.OrdinalIgnoreCase))
+                {
+                    <span class="kro-badge kro-badge-green">Activo</span>
+                }
+                else
+                {
+                    <span class="kro-badge kro-badge-gray">@u.Estado</span>
+                }
+            </div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Objetivo</span>
+            <div>@Valor(Model.Objetivo)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Nivel</span>
+            <div>@Valor(Model.Nivel)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Entrenador asignado</span>
+            <div>@(Model.Entrenador?.Usuario?.Nombre ?? "Sin asignar")</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Fecha de registro</span>
+            <div>@u.FechaRegistro.ToString("dd/MM/yyyy")</div>
+        </div>
+    </div>
+</div>
+
+<div class="kro-card">
+    <div class="kro-card-title">Ficha médica</div>
+
+    <div class="kro-form-grid">
+        <div class="kro-form-group">
+            <span class="kro-form-label">Contacto de emergencia</span>
+            <div>@Valor(Model.ContactoEmergencia)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Alergias</span>
+            <div style="white-space:pre-line;">@Valor(Model.Alergias)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Padecimientos</span>
+            <div style="white-space:pre-line;">@Valor(Model.Padecimientos)</div>
+        </div>
+        <div class="kro-form-group">
+            <span class="kro-form-label">Medicamentos</span>
+            <div style="white-space:pre-line;">@Valor(Model.Medicamentos)</div>
+        </div>
+    </div>
+</div>

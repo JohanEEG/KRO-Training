@@ -1,5 +1,7 @@
 ﻿@{
     ViewData["Title"] = "Registrar Cliente";
+    // conserva lo escrito cuando el servidor rechaza el formulario.
+    string V(string campo) => Context.Request.HasFormContentType ? Context.Request.Form[campo].ToString() : "";
 }
 
 <div class="kro-page-title">Registrar nuevo cliente</div>
@@ -15,12 +17,14 @@
     <form asp-action="Crear" method="post">
         @Html.AntiForgeryToken()
 
+        <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
         <div class="kro-form-grid">
             <div class="kro-form-group">
                 <label class="kro-form-label" for="Nombre">Nombre</label>
                 <input type="text"
                        id="Nombre"
-                       name="Nombre"
+                       name="Nombre"                       value="@V("Nombre")"
                        class="kro-form-control"
                        placeholder="Ingrese el nombre"
                        autocomplete="given-name"
@@ -31,7 +35,7 @@
                 <label class="kro-form-label" for="PrimerApellido">Primer apellido</label>
                 <input type="text"
                        id="PrimerApellido"
-                       name="PrimerApellido"
+                       name="PrimerApellido"                       value="@V("PrimerApellido")"
                        class="kro-form-control"
                        placeholder="Ingrese el primer apellido"
                        autocomplete="family-name"
@@ -42,7 +46,7 @@
                 <label class="kro-form-label" for="SegundoApellido">Segundo apellido</label>
                 <input type="text"
                        id="SegundoApellido"
-                       name="SegundoApellido"
+                       name="SegundoApellido"                       value="@V("SegundoApellido")"
                        class="kro-form-control"
                        placeholder="Ingrese el segundo apellido"
                        autocomplete="additional-name" />
@@ -52,7 +56,7 @@
                 <label class="kro-form-label" for="Cedula">Cédula</label>
                 <input type="text"
                        id="Cedula"
-                       name="Cedula"
+                       name="Cedula"                       value="@V("Cedula")"
                        class="kro-form-control"
                        placeholder="Ej. 1-1111-1111"
                        autocomplete="off"
@@ -63,7 +67,7 @@
                 <label class="kro-form-label" for="BadgeNumero">Número de badge / carné</label>
                 <input type="text"
                        id="BadgeNumero"
-                       name="BadgeNumero"
+                       name="BadgeNumero"                       value="@V("BadgeNumero")"
                        class="kro-form-control"
                        placeholder="Ej. BDG-00123" />
             </div>
@@ -72,7 +76,7 @@
                 <label class="kro-form-label" for="Telefono">Teléfono</label>
                 <input type="tel"
                        id="Telefono"
-                       name="Telefono"
+                       name="Telefono"                       value="@V("Telefono")"
                        class="kro-form-control"
                        placeholder="Ej. 8888-8888"
                        autocomplete="tel" />
@@ -82,11 +86,30 @@
                 <label class="kro-form-label" for="Correo">Correo electrónico</label>
                 <input type="email"
                        id="Correo"
-                       name="Correo"
+                       name="Correo"                       value="@V("Correo")"
                        class="kro-form-control"
                        placeholder="correo@ejemplo.com"
                        autocomplete="email"
                        required />
+            </div>
+
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="EntrenadorId">Entrenador asignado</label>
+                @if (User.IsInRole("ENTRENADOR"))
+                {
+                    <p style="margin:0;">El cliente quedará asignado a usted.</p>
+                }
+                else
+                {
+                    var elegido = V("EntrenadorId");
+                    <select id="EntrenadorId" name="EntrenadorId" class="kro-form-control">
+                        <option value="">Asignar automáticamente (el que tenga menos clientes)</option>
+                        @foreach (var e in (ViewBag.Entrenadores as List<(int Id, string Nombre)>) ?? new())
+                        {
+                            <option value="@e.Id" selected="@(elegido == e.Id.ToString())">@e.Nombre</option>
+                        }
+                    </select>
+                }
             </div>
         </div>
 
@@ -110,7 +133,7 @@
                     </label>
                     <input type="text"
                            id="ContactoEmergencia"
-                           name="ContactoEmergencia"
+                           name="ContactoEmergencia"                           value="@V("ContactoEmergencia")"
                            class="kro-form-control"
                            placeholder="Nombre y teléfono" />
                     <small class="kro-field-help">
@@ -124,7 +147,7 @@
                     </label>
                     <input type="text"
                            id="Padecimientos"
-                           name="Padecimientos"
+                           name="Padecimientos"                           value="@V("Padecimientos")"
                            class="kro-form-control"
                            placeholder="Ej. Asma, hipertensión..." />
                 </div>
@@ -133,7 +156,7 @@
                     <label class="kro-form-label" for="Alergias">Alergias</label>
                     <input type="text"
                            id="Alergias"
-                           name="Alergias"
+                           name="Alergias"                           value="@V("Alergias")"
                            class="kro-form-control"
                            placeholder="Indique las alergias conocidas" />
                 </div>
@@ -144,7 +167,7 @@
                     </label>
                     <input type="text"
                            id="Medicamentos"
-                           name="Medicamentos"
+                           name="Medicamentos"                           value="@V("Medicamentos")"
                            class="kro-form-control"
                            placeholder="Indique los medicamentos, si corresponde" />
                 </div>

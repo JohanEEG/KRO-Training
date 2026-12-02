@@ -15,16 +15,16 @@ namespace KROTraining.Models
         public string NombreCliente { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Ingrese el peso del cliente.")]
-        [Range(typeof(decimal), "0.01", "9999.99",
+        [Range(typeof(decimal), "1", "700",
             ParseLimitsInInvariantCulture = true,
-            ErrorMessage = "El peso debe estar entre 0,01 y 9999,99 kg.")]
+            ErrorMessage = "El peso debe estar entre 1 y 700 kg.")]
         [Display(Name = "Peso (kg)")]
         public decimal? Peso { get; set; }
 
         [Required(ErrorMessage = "Ingrese la estatura del cliente.")]
-        [Range(typeof(decimal), "0.01", "999.99",
+        [Range(typeof(decimal), "0.30", "3.00",
             ParseLimitsInInvariantCulture = true,
-            ErrorMessage = "La estatura debe estar entre 0,01 y 999,99 m.")]
+            ErrorMessage = "La estatura debe estar entre 0,30 y 3,00 m (por ejemplo 1,75).")]
         [Display(Name = "Estatura (m)")]
         public decimal? Estatura { get; set; }
 

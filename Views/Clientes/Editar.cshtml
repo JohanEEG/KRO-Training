@@ -18,6 +18,8 @@
 
         <input type="hidden" name="UsuarioId" value="@Model.UsuarioId" />
 
+        <div asp-validation-summary="All" role="alert" style="color:#B42318; margin-bottom:16px;"></div>
+
         <div class="kro-form-grid">
             <div class="kro-form-group">
                 <label class="kro-form-label" for="Cedula">Cédula</label>
@@ -26,8 +28,10 @@
                        name="Cedula"
                        class="kro-form-control"
                        value="@Model.Usuario?.Cedula"
-                       placeholder="Ej. 1-1111-1111"
-                       required />
+                       placeholder="Ej. 1-1111-1111 (opcional)"
+                       maxlength="20" />
+                @* Opcional: los clientes que se registran desde "Crear una cuenta" no tienen cédula
+                   y antes no se podían editar (ni asignarles entrenador). *@
             </div>
 
             <div class="kro-form-group">
@@ -74,6 +78,20 @@
                        value="@Model.Usuario?.Correo"
                        autocomplete="email"
                        required />
+            </div>
+
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="EntrenadorId">Entrenador asignado</label>
+                <select id="EntrenadorId" name="EntrenadorId" class="kro-form-control">
+                    <option value="">Sin asignar</option>
+                    @foreach (var e in (ViewBag.Entrenadores as List<(int Id, string Nombre)>) ?? new())
+                    {
+                        <option value="@e.Id" selected="@(Model.EntrenadorId == e.Id)">@e.Nombre</option>
+                    }
+                </select>
+                <small style="display:block; margin-top:6px; color:#6B7280;">
+                    El entrenador asignado es quien ve al cliente en Mis clientes, rutinas, seguimiento y recomendaciones.
+                </small>
             </div>
         </div>
 
