@@ -1,41 +1,61 @@
 ﻿@model KROTraining.Models.ReportesEstadisticasViewModel
 @using System.Globalization
+
 @{
-    ViewData["Title"] = "Reportes Estadísticos";
-    var esAdmin = User.IsInRole("ADMINISTRADOR");
-    var es = CultureInfo.GetCultureInfo("es-ES");
-    var tipoSeleccionado = ViewBag.TipoSeleccionado as string ?? "Resumen general";
-    var tipos = new[] { "Resumen general", "Pagos e ingresos", "Asistencia", "Membresías", "Rendimiento" };
+    ViewData["Title"] = "Reportes estadísticos";
+
+    var cultura = CultureInfo.GetCultureInfo("es-CR");
+    var tipoSeleccionado = Model.TipoReporte;
+
+    var tipos = new[]
+    {
+        "Resumen general",
+        "Pagos e ingresos",
+        "Asistencia",
+        "Membresías",
+        "Rendimiento"
+    };
+
+    var esResumen = tipoSeleccionado == "Resumen general";
+    var mostrarAsistencia = esResumen ||
+        tipoSeleccionado == "Asistencia" ||
+        tipoSeleccionado == "Rendimiento";
+    var mostrarMembresias = esResumen ||
+        tipoSeleccionado == "Membresías";
+    var mostrarPagos = esResumen ||
+        tipoSeleccionado == "Pagos e ingresos";
+    var hayError = !string.IsNullOrWhiteSpace(Model.ErrorGeneracion);
 }
 
-@if (!esAdmin)
+@if (!User.IsInRole("ADMINISTRADOR"))
 {
-    <div class="kro-page-title">
-        Reportes estadísticos
-    </div>
+    <div class="kro-page-title">Reportes estadísticos</div>
 
     <div class="kro-card">
-        <div class="kro-card-title">
-            Acceso restringido
-        </div>
+        <div class="kro-card-title">Acceso restringido</div>
         <p>Esta sección es exclusiva del administrador.</p>
     </div>
 }
 else
 {
-    <div class="kro-page-title">
-        Reportes estadísticos
-    </div>
+    <div class="kro-page-title">Reportes estadísticos</div>
 
     <p class="kro-page-subtitle">
-        Consulte estadísticas de asistencia, membresías y rendimiento del gimnasio.
+        Consulte estadísticas de asistencia, membresías, ingresos
+        y rendimiento del gimnasio.
     </p>
 
-    <div style="margin-bottom: 16px;">
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
         <a asp-controller="Reportes"
            asp-action="Desercion"
            class="kro-btn kro-btn-outline">
             Ver predicción de deserción
+        </a>
+
+        <a asp-controller="Reportes"
+           asp-action="ClientesEnRiesgo"
+           class="kro-btn kro-btn-primary">
+            Reporte de clientes en riesgo
         </a>
     </div>
 
@@ -48,17 +68,11 @@ else
         </div>
     }
 
-    <div id="avisoClienteReporte"
-         role="alert"
-         class="kro-alert-exito"
-         style="display:none; background:#FFFBEB; color:#92400E; border-left-color:#D97706;">
-    </div>
-
-    <form method="get" asp-controller="Reportes" asp-action="Estadisticas">
+    <form method="get"
+          asp-controller="Reportes"
+          asp-action="Estadisticas">
         <div class="kro-card">
-            <div class="kro-card-title">
-                Parámetros del reporte
-            </div>
+            <div class="kro-card-title">Parámetros del reporte</div>
 
             <div class="kro-form-grid">
                 <div class="kro-form-group">
@@ -70,7 +84,8 @@ else
                            id="fechaInicial"
                            name="ini"
                            class="kro-form-control"
-                           value="@Model.Inicio.ToString("yyyy-MM-dd")" />
+                           value="@Model.Inicio.ToString("yyyy-MM-dd")"
+                           required />
                 </div>
 
                 <div class="kro-form-group">
@@ -82,7 +97,8 @@ else
                            id="fechaFinal"
                            name="fin"
                            class="kro-form-control"
-                           value="@Model.Fin.ToString("yyyy-MM-dd")" />
+                           value="@Model.Fin.ToString("yyyy-MM-dd")"
+                           required />
                 </div>
 
                 <div class="kro-form-group">
@@ -90,10 +106,12 @@ else
                         Tipo de estadística
                     </label>
 
-                    <select id="tipoEstadistica" name="tipo" class="kro-form-control">
+                    <select id="tipoEstadistica"
+                            name="tipo"
+                            class="kro-form-control">
                         @foreach (var opcion in tipos)
                         {
-                            if (string.Equals(opcion, tipoSeleccionado, StringComparison.OrdinalIgnoreCase))
+                            if (opcion == tipoSeleccionado)
                             {
                                 <option value="@opcion" selected>@opcion</option>
                             }
@@ -107,193 +125,208 @@ else
             </div>
 
             <div class="kro-actions">
-                <button type="submit"
-                        class="kro-btn kro-btn-outline">
-                    Actualizar estadísticas
-                </button>
-
-                <button type="button"
-                        id="btnGenerar"
-                        class="kro-btn kro-btn-primary">
-                    Generar reporte
+                <button type="submit" class="kro-btn kro-btn-primary">
+                    Generar estadísticas
                 </button>
             </div>
         </div>
     </form>
 
-    <div class="kro-stat-grid">
-        <div class="kro-stat-card">
-            <h3>
-                ASISTENCIAS
-            </h3>
-
-            <strong>
-                @Model.TotalAsistencias.ToString("N0", es)
-            </strong>
-        </div>
-
-        <div class="kro-stat-card">
-            <h3>
-                MEMBRESÍAS ACTIVAS
-            </h3>
-
-            <strong>
-                @Model.MembresiasActivas.ToString("N0", es)
-            </strong>
-        </div>
-
-        <div class="kro-stat-card">
-            <h3>
-                NUEVAS MEMBRESÍAS
-            </h3>
-
-            <strong>
-                @Model.NuevasMembresias.ToString("N0", es)
-            </strong>
-        </div>
-
-        <div class="kro-stat-card">
-            <h3>
-                CLIENTES ACTIVOS
-            </h3>
-
-            <strong>
-                @Model.ClientesActivos.ToString("N0", es)
-            </strong>
-        </div>
-    </div>
-
-    <div class="kro-card">
-        <div class="kro-card-title">
-            Resumen de asistencia
-        </div>
-
-        <div class="kro-table-container">
-            <table class="kro-table">
-                <thead>
-                    <tr>
-                        <th>Periodo</th>
-                        <th>Asistencias</th>
-                        <th>Clientes activos</th>
-                        <th>Promedio diario</th>
-                        <th>Variación</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @foreach (var semana in Model.Semanas)
-                    {
-                        <tr>
-                            <td>
-                                @semana.Etiqueta
-                            </td>
-
-                            <td>
-                                @semana.Asistencias.ToString("N0", es)
-                            </td>
-
-                            <td>
-                                @semana.ClientesActivos.ToString("N0", es)
-                            </td>
-
-                            <td>
-                                @semana.PromedioDiario.ToString("N1", es)
-                            </td>
-
-                            <td>
-                                @if (semana.Variacion is double v)
-                                {
-                                    var redondeada = Math.Round(v);
-                                    <span class="kro-badge @(redondeada >= 0 ? "kro-badge-green" : "kro-badge-gray")">
-                                        @(redondeada > 0 ? "+" : "")@redondeada.ToString("0", es)%
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="kro-badge kro-badge-gray">—</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-
-                    @if (!Model.Semanas.Any())
-                    {
-                        <tr>
-                            <td colspan="5">Sin datos en el periodo seleccionado.</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="kro-card">
-        <div class="kro-card-title">
-            Indicadores de rendimiento
-        </div>
-
-        <div class="kro-form-grid">
-            <div class="kro-form-group">
-                <label class="kro-form-label">
-                    Retención de clientes
-                </label>
-
-                <div style="font-size:28px; font-weight:700;">
-                    91%
-                </div>
+    @if (hayError)
+    {
+        <div class="kro-card"
+             role="alert"
+             style="border-left:5px solid #DC2626;">
+            <div class="kro-card-title" style="color:#B91C1C;">
+                No se pudo generar el reporte
             </div>
 
-            <div class="kro-form-group">
-                <label class="kro-form-label">
-                    Promedio de asistencia
-                </label>
-
-                <div style="font-size:28px; font-weight:700;">
-                    @Model.PromedioAsistencia.ToString("N1", es) por día
-                </div>
-            </div>
-
-            <div class="kro-form-group">
-                <label class="kro-form-label">
-                    Renovación de membresías
-                </label>
-
-                <div style="font-size:28px; font-weight:700;">
-                    86%
-                </div>
-            </div>
+            <p>@Model.ErrorGeneracion</p>
+            <p>Revise los parámetros y presione «Generar estadísticas» para reintentar.</p>
         </div>
-    </div>
+    }
+    else if (!Model.TieneDatosPeriodo)
+    {
+        <div class="kro-card" role="status">
+            <div class="kro-card-title">
+                Sin datos en el período seleccionado
+            </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const btnGenerar = document.getElementById("btnGenerar");
-            const aviso = document.getElementById("avisoClienteReporte");
-            if (!btnGenerar) return;
+            <p>
+                No se encontraron registros para el reporte
+                <strong>@tipoSeleccionado</strong>,
+                del @Model.Inicio.ToString("dd/MM/yyyy")
+                al @Model.Fin.ToString("dd/MM/yyyy").
+            </p>
 
-            btnGenerar.addEventListener("click", () => {
-                const ini = document.getElementById("fechaInicial")?.value || "";
-                const fin = document.getElementById("fechaFinal")?.value || "";
-                const tipo = document.getElementById("tipoEstadistica")?.value || "Resumen general";
+            <p>Seleccione otro período o tipo de estadística.</p>
+        </div>
+    }
+    else
+    {
+        <div class="kro-card">
+            <div class="kro-card-title">@tipoSeleccionado</div>
 
-                if (aviso) {
-                    aviso.style.display = "none";
-                    aviso.textContent = "";
+            <p>
+                <strong>Período consultado:</strong>
+                @Model.Inicio.ToString("dd/MM/yyyy")
+                al @Model.Fin.ToString("dd/MM/yyyy").
+            </p>
+
+            <a asp-controller="Reportes"
+               asp-action="ExportarPdf"
+               asp-route-ini="@Model.Inicio.ToString("yyyy-MM-dd")"
+               asp-route-fin="@Model.Fin.ToString("yyyy-MM-dd")"
+               asp-route-tipo="@tipoSeleccionado"
+               class="kro-btn kro-btn-outline">
+                Descargar PDF
+            </a>
+        </div>
+
+        <div class="kro-stat-grid">
+            @if (mostrarAsistencia)
+            {
+                <div class="kro-stat-card">
+                    <h3>ASISTENCIAS DEL PERÍODO</h3>
+                    <strong>
+                        @Model.TotalAsistencias.ToString("N0", cultura)
+                    </strong>
+                </div>
+
+                <div class="kro-stat-card">
+                    <h3>PROMEDIO DIARIO DE ASISTENCIAS</h3>
+                    <strong>
+                        @Model.PromedioAsistencia.ToString("N1", cultura)
+                    </strong>
+                </div>
+            }
+
+            @if (mostrarMembresias)
+            {
+                <div class="kro-stat-card">
+                    <h3>MEMBRESÍAS INICIADAS EN EL PERÍODO</h3>
+                    <strong>
+                        @Model.NuevasMembresias.ToString("N0", cultura)
+                    </strong>
+                </div>
+            }
+
+            @if (mostrarPagos)
+            {
+                <div class="kro-stat-card">
+                    <h3>PAGOS REGISTRADOS EN EL PERÍODO</h3>
+                    <strong>
+                        @Model.CantidadPagos.ToString("N0", cultura)
+                    </strong>
+                </div>
+
+                <div class="kro-stat-card">
+                    <h3>INGRESOS DEL PERÍODO</h3>
+                    <strong>
+                        @Model.TotalIngresos.ToString("C2", cultura)
+                    </strong>
+                </div>
+            }
+        </div>
+
+        @if (mostrarAsistencia)
+        {
+            <div class="kro-card">
+                <div class="kro-card-title">
+                    Asistencia y rendimiento por semana
+                </div>
+
+                <p>
+                    El promedio diario incluye todos los días del intervalo.
+                    La variación compara el total de asistencias con el
+                    intervalo anterior; el último puede tener menos de siete días.
+                </p>
+
+                <div class="kro-table-container">
+                    <table class="kro-table">
+                        <thead>
+                            <tr>
+                                <th>Período</th>
+                                <th>Asistencias</th>
+                                <th>Clientes con asistencia</th>
+                                <th>Promedio diario</th>
+                                <th>Variación de asistencias</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var semana in Model.Semanas)
+                            {
+                                <tr>
+                                    <td>@semana.Etiqueta</td>
+                                    <td>
+                                        @semana.Asistencias.ToString("N0", cultura)
+                                    </td>
+                                    <td>
+                                        @semana.ClientesActivos.ToString("N0", cultura)
+                                    </td>
+                                    <td>
+                                        @semana.PromedioDiario.ToString("N1", cultura)
+                                    </td>
+                                    <td>
+                                        @if (semana.Variacion is double variacion)
+                                        {
+                                            <span>
+                                                @(variacion > 0 ? "+" : "")@(variacion.ToString("N1", cultura))%
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>No disponible</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+
+                            @if (Model.Semanas.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5">
+                                        Sin registros de asistencia en este período.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <p>
+                    La variación no está disponible para el primer intervalo
+                    o cuando el anterior tiene cero asistencias.
+                </p>
+            </div>
+        }
+
+        @if (mostrarMembresias)
+        {
+            <div class="kro-card">
+                <div class="kro-card-title">
+                    Situación actual del gimnasio
+                </div>
+
+                <p>
+                    Estos valores corresponden al estado actual,
+                    independientemente del período consultado.
+                </p>
+
+                <p>
+                    <strong>Membresías activas actualmente:</strong>
+                    @Model.MembresiasActivas.ToString("N0", cultura)
+                </p>
+
+                @if (esResumen)
+                {
+                    <p>
+                        <strong>Clientes activos actualmente:</strong>
+                        @Model.ClientesActivos.ToString("N0", cultura)
+                    </p>
                 }
-
-                if (ini && fin && ini > fin && aviso) {
-                    aviso.textContent =
-                        "La fecha inicial es mayor que la fecha final; el reporte se generará ajustando el rango de fechas.";
-                    aviso.style.display = "block";
-                }
-
-                const params = new URLSearchParams();
-                if (ini) params.set("ini", ini);
-                if (fin) params.set("fin", fin);
-                if (tipo) params.set("tipo", tipo);
-
-                window.location.href = `/Reportes/ExportarPdf?${params.toString()}`;
-            });
-        });
-    </script>
+            </div>
+        }
+    }
 }

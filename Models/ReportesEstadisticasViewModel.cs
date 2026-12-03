@@ -2,6 +2,15 @@ namespace KROTraining.Models
 {
     public class ReportesEstadisticasViewModel
     {
+        // Sprint 4 - HU-73: Estado de generación del reporte estadístico.
+        public string TipoReporte { get; set; } = "Resumen general";
+
+        // Indica si existen registros del período para el tipo seleccionado.
+        public bool TieneDatosPeriodo { get; set; }
+
+        // Diferencia un fallo de generación de una consulta sin resultados.
+        public string? ErrorGeneracion { get; set; }
+
         public DateOnly Inicio { get; set; }
 
         public DateOnly Fin { get; set; }
@@ -14,6 +23,11 @@ namespace KROTraining.Models
         public int NuevasMembresias { get; set; }
 
         public int ClientesActivos { get; set; }
+
+        // Sprint 4 - HU-73: Pagos registrados dentro del período.
+        public int CantidadPagos { get; set; }
+
+        public decimal TotalIngresos { get; set; }
 
         // Indicadores
         public double PromedioAsistencia { get; set; }

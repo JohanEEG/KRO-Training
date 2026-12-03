@@ -33,6 +33,118 @@ namespace KRO_Training_Performance.Controllers
         {
             return RedirectToAction(nameof(Estadisticas));
         }
+        // Sprint 4 - HU-72: Generar reporte de clientes en riesgo.
+        [HttpGet]
+        public async Task<IActionResult> ClientesEnRiesgo()
+        {
+            var model = new ReporteClientesRiesgoViewModel();
+
+            try
+            {
+                var hoy = DateOnly.FromDateTime(model.FechaGeneracion);
+
+                // Consultar las evaluaciones de clientes activos.
+                var predicciones = await _context.PrediccionDesercions
+                    .AsNoTracking()
+                    .Include(p => p.Cliente)
+                        .ThenInclude(c => c.Usuario)
+                    .Include(p => p.ValidacionPrediccion)
+                    .Where(p =>
+                        p.Cliente.Usuario.Estado == "ACTIVO" &&
+                        p.Fecha <= model.FechaGeneracion)
+                    .OrderByDescending(p => p.Fecha)
+                    .ThenByDescending(p => p.PrediccionId)
+                    .ToListAsync();
+
+                // Seleccionar primero la última evaluación de cada cliente.
+                // Así no se utiliza una evaluación antigua de riesgo alto
+                // cuando la más reciente indica riesgo bajo.
+                var ultimasEvaluaciones = predicciones
+                    .GroupBy(p => p.ClienteId)
+                    .Select(grupo => grupo.First())
+                    .ToList();
+
+                model.TotalClientesEvaluados = ultimasEvaluaciones.Count;
+
+                var clientesEnRiesgo = ultimasEvaluaciones
+                    .Where(p =>
+                        string.Equals(
+                            p.NivelRiesgo, "ALTO",
+                            StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(
+                            p.NivelRiesgo, "MEDIO",
+                            StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(p =>
+                        string.Equals(
+                            p.NivelRiesgo, "ALTO",
+                            StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(p => p.Cliente.Usuario.Nombre)
+                    .ToList();
+
+                if (clientesEnRiesgo.Count > 0)
+                {
+                    var clienteIds = clientesEnRiesgo
+                        .Select(p => p.ClienteId)
+                        .ToList();
+
+                    var ultimasAsistencias = await _context.Asistencia
+                        .AsNoTracking()
+                        .Where(a =>
+                            clienteIds.Contains(a.ClienteId) &&
+                            a.Fecha <= hoy)
+                        .GroupBy(a => a.ClienteId)
+                        .Select(grupo => new
+                        {
+                            ClienteId = grupo.Key,
+                            Fecha = grupo.Max(a => a.Fecha)
+                        })
+                        .ToDictionaryAsync(a => a.ClienteId, a => a.Fecha);
+
+                    foreach (var prediccion in clientesEnRiesgo)
+                    {
+                        DateOnly? ultimaAsistencia =
+                            ultimasAsistencias.TryGetValue(
+                                prediccion.ClienteId, out var fecha)
+                                ? fecha
+                                : null;
+
+                        model.ClientesEnRiesgo.Add(
+                            new FilaPrediccionDesercionViewModel
+                            {
+                                PrediccionId = prediccion.PrediccionId,
+                                ClienteId = prediccion.ClienteId,
+                                NombreCliente = prediccion.Cliente.Usuario.Nombre,
+                                NivelRiesgo = prediccion.NivelRiesgo.ToUpperInvariant(),
+                                Confiabilidad = prediccion.Confiabilidad,
+                                FechaPrediccion = prediccion.Fecha,
+                                UltimaAsistencia = ultimaAsistencia,
+
+                                Recomendacion = ConstruirRecomendacion(
+                                    prediccion.NivelRiesgo,
+                                    prediccion.ValidacionPrediccion?.Resultado),
+
+                                EstaValidada =
+                                    prediccion.ValidacionPrediccion != null,
+
+                                ResultadoValidacion =
+                                    prediccion.ValidacionPrediccion?.Resultado
+                            });
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // No presentar resultados parciales como un reporte completo.
+                model.ClientesEnRiesgo.Clear();
+                model.TotalClientesEvaluados = 0;
+
+                model.ErrorGeneracion =
+                    "No se pudo generar el reporte de clientes en riesgo. " +
+                    "Intente nuevamente más tarde.";
+            }
+
+            return View(model);
+        }
 
         [HttpGet]
         public async Task<IActionResult> Desercion(DateOnly? ini, DateOnly? fin, string? nivelRiesgo = "TODOS")
@@ -209,40 +321,167 @@ namespace KRO_Training_Performance.Controllers
             return RedirectToAction(nameof(Desercion), new { ini, fin, nivelRiesgo });
         }
 
-        public async Task<IActionResult> Estadisticas(DateOnly? ini, DateOnly? fin, string? tipo = null)
+        // Sprint 4 - HU-73: Consultar estadísticas y manejar errores.
+        [HttpGet]
+        public async Task<IActionResult> Estadisticas(
+            DateOnly? ini,
+            DateOnly? fin,
+            string? tipo = null)
         {
+            var tiposPermitidos = new[]
+            {
+        "Resumen general",
+        "Pagos e ingresos",
+        "Asistencia",
+        "Membresías",
+        "Rendimiento"
+    };
+
+            var tipoSeleccionado = tiposPermitidos.FirstOrDefault(t =>
+                string.Equals(
+                    t,
+                    tipo?.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                ?? "Resumen general";
+
+            ViewBag.TipoSeleccionado = tipoSeleccionado;
+
+            var (inicio, final) = NormalizarRango(ini, fin);
+
+            // Conservar las fechas y el tipo incluso cuando falle la consulta.
+            var model = new ReportesEstadisticasViewModel
+            {
+                Inicio = inicio,
+                Fin = final,
+                TipoReporte = tipoSeleccionado
+            };
+
+            if (!ModelState.IsValid)
+            {
+                model.ErrorGeneracion =
+                    "Las fechas ingresadas no son válidas. " +
+                    "Revise el período e intente nuevamente.";
+
+                return View(model);
+            }
+
             if (ini.HasValue && fin.HasValue && ini.Value > fin.Value)
             {
                 TempData["AvisoRango"] =
-                    "La fecha inicial era mayor que la fecha final; se ajustó el rango automáticamente.";
+                    "La fecha inicial era mayor que la fecha final; " +
+                    "se ajustó el rango automáticamente.";
             }
 
-            ViewBag.TipoSeleccionado = string.IsNullOrWhiteSpace(tipo)
-                ? "Resumen general"
-                : tipo.Trim();
+            try
+            {
+                model = await ObtenerEstadisticasAsync(inicio, final, tipoSeleccionado);
+                model.TipoReporte = tipoSeleccionado;
+            }
+            catch (Exception)
+            {
+                // Devolver un modelo sin resultados parciales.
+                model = new ReportesEstadisticasViewModel
+                {
+                    Inicio = inicio,
+                    Fin = final,
+                    TipoReporte = tipoSeleccionado,
+                    ErrorGeneracion =
+                        "No se pudieron consultar las estadísticas. " +
+                        "Intente nuevamente más tarde."
+                };
+            }
 
-            var vm = await ObtenerEstadisticasAsync(ini, fin);
-            return View(vm);
+            return View(model);
         }
 
+        // Sprint 4 - HU-73: Exportar estadísticas y manejar errores.
         [HttpGet]
-        public async Task<IActionResult> ExportarPdf(DateOnly? ini, DateOnly? fin, string? tipo = null)
+        public async Task<IActionResult> ExportarPdf(
+            DateOnly? ini,
+            DateOnly? fin,
+            string? tipo = null)
         {
+            var tiposPermitidos = new[]
+            {
+        "Resumen general",
+        "Pagos e ingresos",
+        "Asistencia",
+        "Membresías",
+        "Rendimiento"
+    };
+
+            var tipoSeleccionado = tiposPermitidos.FirstOrDefault(t =>
+                string.Equals(
+                    t,
+                    tipo?.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                ?? "Resumen general";
+
+            var (inicio, final) = NormalizarRango(ini, fin);
+
+            var model = new ReportesEstadisticasViewModel
+            {
+                Inicio = inicio,
+                Fin = final,
+                TipoReporte = tipoSeleccionado
+            };
+
+            if (!ModelState.IsValid)
+            {
+                model.ErrorGeneracion =
+                    "Las fechas ingresadas no son válidas. " +
+                    "Revise el período e intente nuevamente.";
+
+                return View("Estadisticas", model);
+            }
+
             if (ini.HasValue && fin.HasValue && ini.Value > fin.Value)
             {
                 TempData["AvisoRango"] =
-                    "La fecha inicial era mayor que la fecha final; se ajustó el rango para generar el PDF.";
+                    "La fecha inicial era mayor que la fecha final; " +
+                    "se ajustó el rango automáticamente.";
             }
 
-            var vm = await ObtenerEstadisticasAsync(ini, fin);
-            var tipoReporte = string.IsNullOrWhiteSpace(tipo)
-                ? "Resumen general"
-                : tipo.Trim();
+            try
+            {
+                model = await ObtenerEstadisticasAsync(
+                    inicio,
+                    final,
+                    tipoSeleccionado);
 
-            var pdfBytes = ConstruirPdfEstadistico(vm, tipoReporte);
-            var nombreArchivo = $"Reporte-Estadistico-{vm.Inicio:yyyyMMdd}-{vm.Fin:yyyyMMdd}.pdf";
+                // Si ya no hay datos, mostrar el aviso en la página.
+                if (!model.TieneDatosPeriodo)
+                {
+                    return View("Estadisticas", model);
+                }
 
-            return File(pdfBytes, "application/pdf", nombreArchivo);
+                var pdfBytes = ConstruirPdfEstadistico(
+                    model,
+                    model.TipoReporte);
+
+                var nombreArchivo =
+                    $"Reporte-Estadistico-{inicio:yyyyMMdd}-{final:yyyyMMdd}.pdf";
+
+                return File(
+                    pdfBytes,
+                    "application/pdf",
+                    nombreArchivo);
+            }
+            catch (Exception)
+            {
+                // Evitar mostrar resultados parciales si falla la descarga.
+                model = new ReportesEstadisticasViewModel
+                {
+                    Inicio = inicio,
+                    Fin = final,
+                    TipoReporte = tipoSeleccionado,
+                    ErrorGeneracion =
+                        "No se pudo generar el archivo PDF. " +
+                        "Intente nuevamente más tarde."
+                };
+
+                return View("Estadisticas", model);
+            }
         }
 
         public IActionResult Exportar()
@@ -444,68 +683,164 @@ namespace KRO_Training_Performance.Controllers
             return (inicio, final);
         }
 
-        private async Task<ReportesEstadisticasViewModel> ObtenerEstadisticasAsync(DateOnly? ini, DateOnly? fin)
+        // Sprint 4 - HU-73: Obtener estadísticas reales del período.
+        private async Task<ReportesEstadisticasViewModel> ObtenerEstadisticasAsync(
+            DateOnly? ini,
+            DateOnly? fin,
+            string? tipo = null)
         {
             var hoy = DateOnly.FromDateTime(DateTime.Today);
             var (inicio, final) = NormalizarRango(ini, fin);
 
+            var tiposPermitidos = new[]
+            {
+        "Resumen general",
+        "Pagos e ingresos",
+        "Asistencia",
+        "Membresías",
+        "Rendimiento"
+    };
+
+            var tipoSeleccionado = tiposPermitidos.FirstOrDefault(t =>
+                string.Equals(
+                    t,
+                    tipo?.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                ?? "Resumen general";
+
+            var model = new ReportesEstadisticasViewModel
+            {
+                Inicio = inicio,
+                Fin = final,
+                TipoReporte = tipoSeleccionado
+            };
+
+            // Asistencias: incluye ambos días del período.
             var asistencias = await _context.Asistencia
                 .AsNoTracking()
                 .Where(a => a.Fecha >= inicio && a.Fecha <= final)
                 .Select(a => new { a.ClienteId, a.Fecha })
                 .ToListAsync();
 
-            var vm = new ReportesEstadisticasViewModel
-            {
-                Inicio = inicio,
-                Fin = final,
-                TotalAsistencias = asistencias.Count
-            };
+            model.TotalAsistencias = asistencias.Count;
 
-            vm.MembresiasActivas = await _context.Membresia
+            // Membresías iniciadas dentro del período.
+            model.NuevasMembresias = await _context.Membresia
                 .AsNoTracking()
-                .CountAsync(m => m.Estado == "ACTIVA" && m.FechaFin >= hoy);
+                .CountAsync(m =>
+                    m.FechaInicio >= inicio &&
+                    m.FechaInicio <= final);
 
-            vm.NuevasMembresias = await _context.Membresia
+            // Indicadores actuales: no dependen del período seleccionado.
+            model.MembresiasActivas = await _context.Membresia
                 .AsNoTracking()
-                .CountAsync(m => m.FechaInicio >= inicio && m.FechaInicio <= final);
+                .CountAsync(m =>
+                    m.Estado == "ACTIVA" &&
+                    m.FechaInicio <= hoy &&
+                    m.FechaFin >= hoy);
 
-            vm.ClientesActivos = await _context.Clientes
+            model.ClientesActivos = await _context.Clientes
                 .AsNoTracking()
                 .CountAsync(c => c.Usuario.Estado == "ACTIVO");
 
-            int diasPeriodo = final.DayNumber - inicio.DayNumber + 1;
-            vm.PromedioAsistencia = diasPeriodo > 0 ? (double)vm.TotalAsistencias / diasPeriodo : 0;
+            // Pagos: incluir el día final completo.
+            var fechaDesde = inicio.ToDateTime(TimeOnly.MinValue);
 
-            int semanas = (diasPeriodo + 6) / 7;
-            int? anterior = null;
+            var pagosQuery = _context.Pagos
+                .AsNoTracking()
+                .Where(p => p.FechaPago >= fechaDesde);
 
-            for (int i = 0; i < semanas; i++)
+            if (final < DateOnly.MaxValue)
             {
-                var sIni = inicio.AddDays(i * 7);
-                var sFinCandidato = sIni.AddDays(6);
-                var sFin = sFinCandidato > final ? final : sFinCandidato;
-                int diasSemana = sFin.DayNumber - sIni.DayNumber + 1;
+                var fechaHastaExclusiva =
+                    final.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
-                var delSemana = asistencias
-                    .Where(a => a.Fecha >= sIni && a.Fecha <= sFin)
-                    .ToList();
-
-                int total = delSemana.Count;
-
-                vm.Semanas.Add(new FilaSemanaViewModel
-                {
-                    Etiqueta = $"Semana {i + 1}",
-                    Asistencias = total,
-                    ClientesActivos = delSemana.Select(a => a.ClienteId).Distinct().Count(),
-                    PromedioDiario = diasSemana > 0 ? (double)total / diasSemana : 0,
-                    Variacion = anterior is > 0 ? (total - anterior) * 100.0 / anterior : null
-                });
-
-                anterior = total;
+                pagosQuery = pagosQuery.Where(p =>
+                    p.FechaPago < fechaHastaExclusiva);
             }
 
-            return vm;
+            var montosPagados = await pagosQuery
+                .Select(p => p.Monto)
+                .ToListAsync();
+
+            model.CantidadPagos = montosPagados.Count;
+            model.TotalIngresos = montosPagados.Sum();
+
+            int diasPeriodo = final.DayNumber - inicio.DayNumber + 1;
+
+            model.PromedioAsistencia =
+                (double)model.TotalAsistencias / diasPeriodo;
+
+            // La existencia de datos depende del tipo de reporte.
+            // Los indicadores actuales no cuentan como registros del período.
+            model.TieneDatosPeriodo = tipoSeleccionado switch
+            {
+                "Pagos e ingresos" => model.CantidadPagos > 0,
+                "Asistencia" => model.TotalAsistencias > 0,
+                "Membresías" => model.NuevasMembresias > 0,
+                "Rendimiento" => model.TotalAsistencias > 0,
+                _ => model.TotalAsistencias > 0 ||
+                     model.NuevasMembresias > 0 ||
+                     model.CantidadPagos > 0
+            };
+
+            // Rendimiento se expresa mediante el promedio y la variación
+            // de asistencias, calculados con registros reales.
+            bool incluirSemanas =
+                tipoSeleccionado == "Resumen general" ||
+                tipoSeleccionado == "Asistencia" ||
+                tipoSeleccionado == "Rendimiento";
+
+            if (incluirSemanas && model.TotalAsistencias > 0)
+            {
+                int cantidadSemanas = (diasPeriodo + 6) / 7;
+                int? totalAnterior = null;
+
+                for (int i = 0; i < cantidadSemanas; i++)
+                {
+                    var inicioSemana = inicio.AddDays(i * 7);
+
+                    int diasSemana = Math.Min(
+                        7,
+                        final.DayNumber - inicioSemana.DayNumber + 1);
+
+                    var finSemana = inicioSemana.AddDays(diasSemana - 1);
+
+                    var registrosSemana = asistencias
+                        .Where(a =>
+                            a.Fecha >= inicioSemana &&
+                            a.Fecha <= finSemana)
+                        .ToList();
+
+                    int totalSemana = registrosSemana.Count;
+
+                    model.Semanas.Add(new FilaSemanaViewModel
+                    {
+                        Etiqueta =
+                            $"{inicioSemana:dd/MM/yyyy} - {finSemana:dd/MM/yyyy}",
+
+                        Asistencias = totalSemana,
+
+                        // Clientes distintos que asistieron en esa semana.
+                        ClientesActivos = registrosSemana
+                            .Select(a => a.ClienteId)
+                            .Distinct()
+                            .Count(),
+
+                        PromedioDiario = (double)totalSemana / diasSemana,
+
+                        Variacion = totalAnterior.HasValue &&
+                                    totalAnterior.Value > 0
+                            ? (totalSemana - totalAnterior.Value) * 100.0 /
+                              totalAnterior.Value
+                            : (double?)null
+                    });
+
+                    totalAnterior = totalSemana;
+                }
+            }
+
+            return model;
         }
 
         private static byte[] ConstruirPdfEstadistico(ReportesEstadisticasViewModel vm, string tipoReporte)
@@ -513,95 +848,339 @@ namespace KRO_Training_Performance.Controllers
             var cultura = CultureInfo.GetCultureInfo("es-CR");
             var lineas = new List<(string Texto, double Tamano, bool Negrita)>();
 
+            bool esResumen = tipoReporte == "Resumen general";
+
+            bool mostrarAsistencia =
+                esResumen ||
+                tipoReporte == "Asistencia" ||
+                tipoReporte == "Rendimiento";
+
+            bool mostrarMembresias =
+                esResumen ||
+                tipoReporte == "Membresías";
+
+            bool mostrarPagos =
+                esResumen ||
+                tipoReporte == "Pagos e ingresos";
+
             lineas.Add(("KRO TRAINING - REPORTE ESTADISTICO", 16, true));
-            lineas.Add(($"Tipo: {LimpiarPdf(tipoReporte)}   |   Periodo: {vm.Inicio:dd/MM/yyyy} al {vm.Fin:dd/MM/yyyy}", 10, false));
-            lineas.Add(($"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}", 9, false));
+            lineas.Add(($"Tipo: {LimpiarPdf(tipoReporte)}", 11, true));
+            lineas.Add((
+                $"Periodo: {vm.Inicio:dd/MM/yyyy} al {vm.Fin:dd/MM/yyyy}",
+                10, false));
+            lineas.Add((
+                $"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}",
+                9, false));
             lineas.Add(("", 10, false));
 
             lineas.Add(("INDICADORES DEL PERIODO", 12, true));
-            lineas.Add(($"Total de asistencias: {vm.TotalAsistencias.ToString("N0", cultura)}   |   Promedio diario: {vm.PromedioAsistencia.ToString("N1", cultura)}", 10, false));
-            lineas.Add(($"Membresias activas: {vm.MembresiasActivas.ToString("N0", cultura)}   |   Nuevas membresias: {vm.NuevasMembresias.ToString("N0", cultura)}", 10, false));
-            lineas.Add(($"Clientes activos: {vm.ClientesActivos.ToString("N0", cultura)}", 10, false));
-            lineas.Add(("", 10, false));
 
-            lineas.Add(("RESUMEN POR SEMANAS", 12, true));
-            lineas.Add(("Periodo       Asistencias   Clientes   Prom. Diario   Variacion", 10, true));
-
-            if (vm.Semanas.Count == 0)
+            if (mostrarAsistencia)
             {
-                lineas.Add(("Sin registros de asistencia en el periodo seleccionado.", 10, false));
+                lineas.Add((
+                    $"Total de asistencias: {vm.TotalAsistencias.ToString("N0", cultura)}",
+                    10, false));
+
+                lineas.Add((
+                    $"Promedio diario: {vm.PromedioAsistencia.ToString("N1", cultura)}",
+                    10, false));
+
+                lineas.Add((
+                    "El promedio incluye todos los dias del periodo.",
+                    9, false));
             }
-            else
-            {
-                foreach (var s in vm.Semanas)
-                {
-                    string varTexto = s.Variacion.HasValue
-                        ? $"{(Math.Round(s.Variacion.Value) > 0 ? "+" : "")}{Math.Round(s.Variacion.Value):0}%"
-                        : "N/A";
 
-                    string fila = $"{s.Etiqueta,-13} {s.Asistencias,11} {s.ClientesActivos,10} {s.PromedioDiario,14:N1} {varTexto,11}";
-                    lineas.Add((LimpiarPdf(fila), 9.5, false));
+            if (mostrarMembresias)
+            {
+                lineas.Add((
+                    $"Membresias iniciadas: {vm.NuevasMembresias.ToString("N0", cultura)}",
+                    10, false));
+            }
+
+            if (mostrarPagos)
+            {
+                lineas.Add((
+                    $"Pagos registrados: {vm.CantidadPagos.ToString("N0", cultura)}",
+                    10, false));
+
+                // CRC identifica los colones sin depender del simbolo de la fuente.
+                lineas.Add((
+                    $"Ingresos: CRC {vm.TotalIngresos.ToString("N2", cultura)}",
+                    10, false));
+            }
+
+            if (mostrarMembresias)
+            {
+                lineas.Add(("", 10, false));
+                lineas.Add(("SITUACION ACTUAL DEL GIMNASIO", 12, true));
+
+                lineas.Add((
+                    "Estos valores corresponden al estado actual, no al periodo consultado.",
+                    9, false));
+
+                lineas.Add((
+                    $"Membresias activas actualmente: {vm.MembresiasActivas.ToString("N0", cultura)}",
+                    10, false));
+
+                if (esResumen)
+                {
+                    lineas.Add((
+                        $"Clientes activos actualmente: {vm.ClientesActivos.ToString("N0", cultura)}",
+                        10, false));
                 }
             }
 
-            var sbStream = new StringBuilder();
-            sbStream.AppendLine("BT");
-
-            double y = 750;
-            foreach (var (texto, tamano, negrita) in lineas)
+            if (mostrarAsistencia)
             {
-                if (y < 60)
-                    break;
+                lineas.Add(("", 10, false));
+                lineas.Add(("ASISTENCIA Y RENDIMIENTO POR SEMANA", 12, true));
 
-                string fuente = negrita ? "/F2" : "/F1";
-                string tamStr = tamano.ToString("0.##", CultureInfo.InvariantCulture);
-                string yStr = y.ToString("0.##", CultureInfo.InvariantCulture);
+                lineas.Add((
+                    "La variacion compara el total de asistencias con el intervalo anterior.",
+                    9, false));
 
-                sbStream.AppendLine($"{fuente} {tamStr} Tf");
-                sbStream.AppendLine($"1 0 0 1 50 {yStr} Tm");
-                sbStream.AppendLine($"({EscaparTextoPdf(texto)}) Tj");
+                lineas.Add((
+                    "El ultimo intervalo puede tener menos de siete dias.",
+                    9, false));
 
-                y -= (tamano + 9);
+                lineas.Add((
+                    "N/D: primer intervalo o intervalo anterior con cero asistencias.",
+                    9, false));
+
+                if (vm.Semanas.Count == 0)
+                {
+                    lineas.Add((
+                        "Sin registros de asistencia en el periodo seleccionado.",
+                        10, false));
+                }
+                else
+                {
+                    foreach (var semana in vm.Semanas)
+                    {
+                        var variacion = semana.Variacion.HasValue
+                            ? (semana.Variacion.Value > 0 ? "+" : "") +
+                              semana.Variacion.Value.ToString("N1", cultura) + "%"
+                            : "N/D";
+
+                        lineas.Add(("", 6, false));
+
+                        lineas.Add((
+                            $"Periodo: {semana.Etiqueta}",
+                            10, true));
+
+                        lineas.Add((
+                            $"Asistencias: {semana.Asistencias.ToString("N0", cultura)}" +
+                            $" | Clientes con asistencia: {semana.ClientesActivos.ToString("N0", cultura)}",
+                            10, false));
+
+                        lineas.Add((
+                            $"Promedio diario: {semana.PromedioDiario.ToString("N1", cultura)}" +
+                            $" | Variacion: {variacion}",
+                            10, false));
+                    }
+                }
             }
 
-            sbStream.AppendLine("ET");
+            // Distribuir el contenido en varias páginas.
+            var paginas = new List<StringBuilder>();
+            var pagina = new StringBuilder();
+            double y = 750;
 
-            var streamBytes = Encoding.Latin1.GetBytes(sbStream.ToString());
-            var objetos = new List<byte[]>
+            void EscribirTexto(
+                StringBuilder destino,
+                string texto,
+                double tamano,
+                bool negrita,
+                double posicionY)
             {
-                Encoding.Latin1.GetBytes("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"),
-                Encoding.Latin1.GetBytes("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"),
-                Encoding.Latin1.GetBytes("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n"),
-                Encoding.Latin1.GetBytes("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"),
-                Encoding.Latin1.GetBytes("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n")
-            };
+                string fuente = negrita ? "/F2" : "/F1";
+                string tamanoPdf = tamano.ToString(
+                    "0.##", CultureInfo.InvariantCulture);
+                string posicionPdf = posicionY.ToString(
+                    "0.##", CultureInfo.InvariantCulture);
 
-            using var msStream = new MemoryStream();
-            msStream.Write(Encoding.Latin1.GetBytes($"6 0 obj\n<< /Length {streamBytes.Length} >>\nstream\n"));
-            msStream.Write(streamBytes);
-            msStream.Write(Encoding.Latin1.GetBytes("\nendstream\nendobj\n"));
-            objetos.Add(msStream.ToArray());
+                string textoLimpio = LimpiarPdf(
+                    texto.Replace('\u00A0', ' ').Replace('\u202F', ' '));
+
+                destino.AppendLine("BT");
+                destino.AppendLine($"{fuente} {tamanoPdf} Tf");
+                destino.AppendLine($"1 0 0 1 50 {posicionPdf} Tm");
+                destino.AppendLine($"({EscaparTextoPdf(textoLimpio)}) Tj");
+                destino.AppendLine("ET");
+            }
+
+            void IniciarOtraPagina()
+            {
+                paginas.Add(pagina);
+                pagina = new StringBuilder();
+
+                EscribirTexto(
+                    pagina,
+                    "KRO TRAINING - REPORTE ESTADISTICO",
+                    12,
+                    true,
+                    750);
+
+                EscribirTexto(
+                    pagina,
+                    $"Tipo: {tipoReporte} | {vm.Inicio:dd/MM/yyyy} al {vm.Fin:dd/MM/yyyy}",
+                    9,
+                    false,
+                    730);
+
+                y = 700;
+            }
+
+            for (int i = 0; i < lineas.Count; i++)
+            {
+                var linea = lineas[i];
+
+                // Reservar espacio para el título y sus siguientes dos líneas.
+                // Así cada semana mantiene juntos su período y sus resultados.
+                double espacioNecesario = linea.Tamano + 9;
+
+                if (linea.Negrita)
+                {
+                    for (int siguiente = i + 1;
+                         siguiente <= i + 2 && siguiente < lineas.Count;
+                         siguiente++)
+                    {
+                        espacioNecesario += lineas[siguiente].Tamano + 9;
+                    }
+                }
+
+                if (y - espacioNecesario < 65)
+                {
+                    IniciarOtraPagina();
+                }
+
+                // Evitar una línea vacía al comienzo del contenido de una página.
+                if (string.IsNullOrWhiteSpace(linea.Texto) && y == 700)
+                {
+                    continue;
+                }
+
+                EscribirTexto(
+                    pagina,
+                    linea.Texto,
+                    linea.Tamano,
+                    linea.Negrita,
+                    y);
+
+                y -= linea.Tamano + 9;
+            }
+
+            paginas.Add(pagina);
+
+            // Agregar numeración al pie de cada página.
+            for (int i = 0; i < paginas.Count; i++)
+            {
+                EscribirTexto(
+                    paginas[i],
+                    $"Pagina {i + 1} de {paginas.Count}",
+                    9,
+                    false,
+                    35);
+            }
+
+            // Objetos comunes:
+            // 1 = catálogo, 2 = páginas, 3 = fuente normal, 4 = fuente negrita.
+            // Cada página utiliza dos objetos adicionales: página y contenido.
+            var objetos = new List<byte[]>();
+
+            string referenciasPaginas = string.Join(
+                " ",
+                Enumerable.Range(0, paginas.Count)
+                    .Select(i => $"{5 + i * 2} 0 R"));
+
+            objetos.Add(Encoding.Latin1.GetBytes(
+                "1 0 obj\n" +
+                "<< /Type /Catalog /Pages 2 0 R >>\n" +
+                "endobj\n"));
+
+            objetos.Add(Encoding.Latin1.GetBytes(
+                "2 0 obj\n" +
+                $"<< /Type /Pages /Kids [{referenciasPaginas}] " +
+                $"/Count {paginas.Count} >>\n" +
+                "endobj\n"));
+
+            objetos.Add(Encoding.Latin1.GetBytes(
+                "3 0 obj\n" +
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\n" +
+                "endobj\n"));
+
+            objetos.Add(Encoding.Latin1.GetBytes(
+                "4 0 obj\n" +
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\n" +
+                "endobj\n"));
+
+            for (int i = 0; i < paginas.Count; i++)
+            {
+                int paginaId = 5 + i * 2;
+                int contenidoId = paginaId + 1;
+
+                objetos.Add(Encoding.Latin1.GetBytes(
+                    $"{paginaId} 0 obj\n" +
+                    "<< /Type /Page /Parent 2 0 R " +
+                    "/MediaBox [0 0 612 792] " +
+                    "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> " +
+                    $"/Contents {contenidoId} 0 R >>\n" +
+                    "endobj\n"));
+
+                byte[] contenido = Encoding.Latin1.GetBytes(
+                    paginas[i].ToString());
+
+                using var objetoContenido = new MemoryStream();
+
+                objetoContenido.Write(Encoding.Latin1.GetBytes(
+                    $"{contenidoId} 0 obj\n" +
+                    $"<< /Length {contenido.Length} >>\n" +
+                    "stream\n"));
+
+                objetoContenido.Write(contenido);
+
+                objetoContenido.Write(Encoding.Latin1.GetBytes(
+                    "\nendstream\nendobj\n"));
+
+                objetos.Add(objetoContenido.ToArray());
+            }
 
             using var pdfMs = new MemoryStream();
+
             pdfMs.Write(Encoding.Latin1.GetBytes("%PDF-1.4\n"));
 
             var offsets = new List<long> { 0 };
-            foreach (var obj in objetos)
+
+            foreach (var objeto in objetos)
             {
                 offsets.Add(pdfMs.Position);
-                pdfMs.Write(obj);
+                pdfMs.Write(objeto);
             }
 
             long xrefPos = pdfMs.Position;
-            pdfMs.Write(Encoding.Latin1.GetBytes($"xref\n0 {objetos.Count + 1}\n"));
-            pdfMs.Write(Encoding.Latin1.GetBytes("0000000000 65535 f \n"));
+
+            pdfMs.Write(Encoding.Latin1.GetBytes(
+                $"xref\n0 {objetos.Count + 1}\n"));
+
+            pdfMs.Write(Encoding.Latin1.GetBytes(
+                "0000000000 65535 f \n"));
 
             for (int i = 1; i < offsets.Count; i++)
             {
-                pdfMs.Write(Encoding.Latin1.GetBytes($"{offsets[i]:0000000000} 00000 n \n"));
+                string posicion = offsets[i].ToString(
+                    "D10", CultureInfo.InvariantCulture);
+
+                pdfMs.Write(Encoding.Latin1.GetBytes(
+                    $"{posicion} 00000 n \n"));
             }
 
-            pdfMs.Write(Encoding.Latin1.GetBytes($"trailer\n<< /Size {objetos.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF"));
+            pdfMs.Write(Encoding.Latin1.GetBytes(
+                "trailer\n" +
+                $"<< /Size {objetos.Count + 1} /Root 1 0 R >>\n" +
+                "startxref\n" +
+                xrefPos.ToString(CultureInfo.InvariantCulture) +
+                "\n%%EOF"));
+
             return pdfMs.ToArray();
         }
 

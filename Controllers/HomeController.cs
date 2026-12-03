@@ -24,7 +24,8 @@ namespace KROTraining.Controllers
         }
 
         [Authorize]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(
+    [FromQuery(Name = "Indicadores")] IndicadoresGimnasioViewModel filtro)
         {
             // 1 = Lunes ... 7 = Domingo (igual que HORARIO_PERSONAL.dia_semana).
             int diaHoy = ((int)DateTime.Today.DayOfWeek + 6) % 7 + 1;
@@ -109,7 +110,75 @@ namespace KROTraining.Controllers
             {
                 vm.ErrorEquipo = "No se pudo cargar la información de hoy. Intente nuevamente más tarde.";
             }
+            // HU-37: Cargar los indicadores únicamente para el administrador.
+            if (User.IsInRole("ADMINISTRADOR"))
+            {
+                vm.Indicadores = new IndicadoresGimnasioViewModel
+                {
+                    FechaInicio = filtro.FechaInicio,
+                    FechaFin = filtro.FechaFin
+                };
 
+                if (ModelState.IsValid &&
+                    filtro.FechaInicio.HasValue &&
+                    filtro.FechaFin.HasValue)
+                {
+                    try
+                    {
+                        var desde = DateOnly.FromDateTime(
+                            filtro.FechaInicio.Value.Date);
+
+                        var hasta = DateOnly.FromDateTime(
+                            filtro.FechaFin.Value.Date);
+
+                        var fechaActual = DateOnly.FromDateTime(DateTime.Today);
+
+                        // Indicadores del período seleccionado.
+                        vm.Indicadores.TotalAsistencias =
+                            await _context.Asistencia
+                                .AsNoTracking()
+                                .CountAsync(a =>
+                                    a.Fecha >= desde &&
+                                    a.Fecha <= hasta);
+
+                        vm.Indicadores.NuevasMembresias =
+                            await _context.Membresia
+                                .AsNoTracking()
+                                .CountAsync(m =>
+                                    m.FechaInicio >= desde &&
+                                    m.FechaInicio <= hasta);
+
+                        int cantidadDias = hasta.DayNumber - desde.DayNumber + 1;
+
+                        vm.Indicadores.PromedioAsistenciaDiaria =
+                            vm.Indicadores.TotalAsistencias > 0
+                                ? Math.Round(
+                                    (double)vm.Indicadores.TotalAsistencias /
+                                    cantidadDias, 2)
+                                : (double?)null;
+
+                        // Estos indicadores muestran el estado actual del gimnasio.
+                        vm.Indicadores.ClientesActivosActuales =
+                            await _context.Clientes
+                                .AsNoTracking()
+                                .CountAsync(c => c.Usuario.Estado == "ACTIVO");
+
+                        vm.Indicadores.MembresiasActivasActuales =
+                            await _context.Membresia
+                                .AsNoTracking()
+                                .CountAsync(m =>
+                                    m.Estado == "ACTIVA" &&
+                                    m.FechaInicio <= fechaActual &&
+                                    m.FechaFin >= fechaActual);
+                    }
+                    catch
+                    {
+                        vm.Indicadores.ErrorCarga =
+                            "No se pudieron cargar los indicadores. " +
+                            "Intente nuevamente más tarde.";
+                    }
+                }
+            }
             return View(vm);
         }
 

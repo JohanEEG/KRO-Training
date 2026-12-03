@@ -49,7 +49,143 @@
     </div>
 
 </div>
+@* HU-37: Indicadores del gimnasio para el administrador. *@
+@if (User.IsInRole("ADMINISTRADOR"))
+{
+    <section class="kro-card" style="margin-bottom:28px;"
+             aria-labelledby="titulo-indicadores">
 
+        <h2 id="titulo-indicadores">Indicadores del gimnasio</h2>
+        <p>Seleccione el período que desea consultar.</p>
+
+        <form asp-controller="Home" asp-action="Index" method="get"
+              style="display:flex; flex-wrap:wrap; gap:16px;
+            align-items:flex-start; margin-bottom:20px;">
+
+            <div>
+                <label asp-for="Indicadores.FechaInicio"
+                       class="kro-form-label"></label>
+
+                <input asp-for="Indicadores.FechaInicio"
+                       type="date"
+                       class="kro-form-control" />
+
+                <span asp-validation-for="Indicadores.FechaInicio"
+                      style="color:#B42318; display:block;"></span>
+            </div>
+
+            <div>
+                <label asp-for="Indicadores.FechaFin"
+                       class="kro-form-label"></label>
+
+                <input asp-for="Indicadores.FechaFin"
+                       type="date"
+                       class="kro-form-control" />
+
+                <span asp-validation-for="Indicadores.FechaFin"
+                      style="color:#B42318; display:block;"></span>
+            </div>
+
+            <div style="display:flex; gap:10px; padding-top:24px;">
+                <button type="submit" class="kro-btn kro-btn-primary">
+                    Filtrar
+                </button>
+
+                <a href="@Url.Action("Index", "Home")"
+                   class="kro-btn">
+                    Restablecer
+                </a>
+            </div>
+        </form>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <p role="alert" style="color:#B42318;">
+                Revise las fechas para consultar los indicadores.
+            </p>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.Indicadores.ErrorCarga))
+        {
+            <p role="alert" style="color:#B42318;">
+                @Model.Indicadores.ErrorCarga
+            </p>
+        }
+        else
+        {
+            <h3>Resultados del período</h3>
+
+            <p>
+                Desde @Model.Indicadores.FechaInicio?.ToString("dd/MM/yyyy")
+                hasta @Model.Indicadores.FechaFin?.ToString("dd/MM/yyyy").
+                Se incluyen ambos días.
+            </p>
+
+            <div style="display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+                gap:16px; margin-bottom:24px;">
+
+                <div class="kro-card">
+                    <h4>Asistencias registradas</h4>
+                    <strong style="font-size:28px;">
+                        @Model.Indicadores.TotalAsistencias
+                    </strong>
+                    <p>Total de ingresos en el período.</p>
+                </div>
+
+                <div class="kro-card">
+                    <h4>Membresías iniciadas</h4>
+                    <strong style="font-size:28px;">
+                        @Model.Indicadores.NuevasMembresias
+                    </strong>
+                    <p>Membresías cuya fecha de inicio está en el período.</p>
+                </div>
+
+                <div class="kro-card">
+                    <h4>Promedio diario de asistencias</h4>
+
+                    @if (Model.Indicadores.PromedioAsistenciaDiaria.HasValue)
+                    {
+                        <strong style="font-size:28px;">
+                            @Model.Indicadores.PromedioAsistenciaDiaria.Value.ToString("N2")
+                        </strong>
+                        <p>Asistencias por día del período seleccionado.</p>
+                    }
+                    else
+                    {
+                        <p role="status">
+                            Datos insuficientes: no hay asistencias
+                            registradas en este período.
+                        </p>
+                    }
+                </div>
+            </div>
+
+            <h3>Estado actual del gimnasio</h3>
+            <p>Estos indicadores corresponden a hoy y no cambian con el filtro.</p>
+
+            <div style="display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+                gap:16px;">
+
+                <div class="kro-card">
+                    <h4>Clientes activos</h4>
+                    <strong style="font-size:28px;">
+                        @Model.Indicadores.ClientesActivosActuales
+                    </strong>
+                    <p>Clientes con cuenta activa.</p>
+                </div>
+
+                <div class="kro-card">
+                    <h4>Membresías activas</h4>
+                    <strong style="font-size:28px;">
+                        @Model.Indicadores.MembresiasActivasActuales
+                    </strong>
+                    <p>Membresías activas y vigentes hoy.</p>
+                </div>
+            </div>
+        }
+    </section>
+}
 <!-- =====================================================
      ASIGNACIONES DEL USUARIO (arriba, según su rol)
      ===================================================== -->

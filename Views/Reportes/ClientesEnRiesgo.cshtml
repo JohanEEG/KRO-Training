@@ -1,0 +1,153 @@
+﻿@model KROTraining.Models.ReporteClientesRiesgoViewModel
+
+@{
+    ViewData["Title"] = "Reporte de clientes en riesgo";
+}
+
+@* Sprint 4 - HU-72: Reporte de clientes en riesgo de deserción. *@
+
+<div class="kro-page-title">
+    Reporte de clientes en riesgo
+</div>
+
+<p class="kro-page-subtitle">
+    Consulte los clientes activos cuya última evaluación indica
+    riesgo alto o medio de deserción.
+</p>
+
+<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
+    <a asp-controller="Reportes"
+       asp-action="ClientesEnRiesgo"
+       class="kro-btn kro-btn-primary">
+        Generar nuevamente
+    </a>
+
+    <a asp-controller="Reportes"
+       asp-action="Desercion"
+       class="kro-btn">
+        Ver evaluaciones de riesgo
+    </a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorGeneracion))
+{
+    <div class="kro-card" role="alert"
+         style="border-left:4px solid #DC2626;">
+        <h2 style="color:#991B1B;">No se pudo generar el reporte</h2>
+        <p>@Model.ErrorGeneracion</p>
+        <p>Presione «Generar nuevamente» para volver a intentarlo.</p>
+    </div>
+}
+else
+{
+    <div class="kro-card" style="margin-bottom:20px;">
+        <h2>Resumen del reporte</h2>
+
+        <p>
+            <strong>Fecha de generación:</strong>
+            @Model.FechaGeneracion.ToString("dd/MM/yyyy HH:mm")
+        </p>
+
+        <p>
+            <strong>Clientes activos con evaluación:</strong>
+            @Model.TotalClientesEvaluados
+        </p>
+
+        <p>
+            <strong>Clientes en riesgo alto o medio:</strong>
+            @Model.ClientesEnRiesgo.Count
+        </p>
+
+        <p>
+            Se utiliza la última evaluación disponible de cada cliente.
+            Generar este reporte no realiza nuevas evaluaciones.
+        </p>
+    </div>
+
+    @if (Model.TotalClientesEvaluados == 0)
+    {
+        <div class="kro-card" role="status">
+            <h2>No hay evaluaciones disponibles</h2>
+            <p>
+                No se encontraron evaluaciones de clientes activos.
+                Ejecute una evaluación de riesgo desde
+                «Ver evaluaciones de riesgo» y genere nuevamente el reporte.
+            </p>
+        </div>
+    }
+    else if (Model.ClientesEnRiesgo.Count == 0)
+    {
+        <div class="kro-card" role="status">
+            <h2>Sin clientes en riesgo</h2>
+            <p>
+                No se encontraron clientes activos con riesgo alto o medio
+                en su última evaluación disponible.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="kro-card">
+            <h2>Clientes que requieren seguimiento</h2>
+
+            <div class="kro-table-container"
+                 style="overflow-x:auto;">
+                <table class="kro-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Nivel de riesgo</th>
+                            <th scope="col">Última evaluación</th>
+                            <th scope="col">Última asistencia</th>
+                            <th scope="col">Validación</th>
+                            <th scope="col">Acción recomendada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cliente in Model.ClientesEnRiesgo)
+                        {
+                            var claseRiesgo = cliente.NivelRiesgo == "ALTO"
+                                ? "kro-badge-red"
+                                : "kro-badge-gray";
+
+                            var validacion = cliente.ResultadoValidacion switch
+                            {
+                                "CONFIRMADA" => "Confirmada",
+                                "FALSO_POSITIVO" => "Falso positivo",
+                                "DESERTO" => "Desertó",
+                                "RETENIDO" => "Retenido",
+                                _ => "Sin validar"
+                            };
+
+                            <tr>
+                                <td>
+                                    <strong>@cliente.NombreCliente</strong>
+                                </td>
+
+                                <td>
+                                    <span class="kro-badge @claseRiesgo">
+                                        @cliente.NivelRiesgo
+                                    </span>
+                                </td>
+
+                                <td>
+                                    @cliente.FechaPrediccion.ToString("dd/MM/yyyy HH:mm")
+                                </td>
+
+                                <td>
+                                    @(cliente.UltimaAsistencia.HasValue
+                                        ? cliente.UltimaAsistencia.Value.ToString("dd/MM/yyyy")
+                                        : "Sin registro")
+                                </td>
+
+                                <td>@validacion</td>
+
+                                <td>@cliente.Recomendacion</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}|  

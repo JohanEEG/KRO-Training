@@ -8,6 +8,8 @@ namespace KROTraining.Models
 
     public class DashboardViewModel
     {
+        // HU-37: Indicadores del gimnasio, visibles para el administrador.
+        public IndicadoresGimnasioViewModel Indicadores { get; set; } = new();
         public string DiaHoy { get; set; } = string.Empty;
 
         // Equipo de turno del día, separado por rol.
