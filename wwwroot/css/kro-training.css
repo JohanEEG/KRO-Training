@@ -1221,6 +1221,19 @@ body {
     gap: 10px;
 }
 
+.kro-btn-alert {
+    padding: 8px 16px;
+    cursor: pointer;
+    background: #dc2626;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 4px;
+}
+
+.kro-btn-alert:hover {
+    background: #b91c1c;
+}
+
 .equipo-horario {
     display: inline-block;
     padding: 4px 10px;

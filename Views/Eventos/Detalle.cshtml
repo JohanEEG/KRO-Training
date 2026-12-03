@@ -77,8 +77,8 @@
             <a asp-controller="Eventos" asp-action="Editar" asp-route-id="@Model.EventoId" class="kro-btn kro-btn-outline">Editar</a>
             @if (Model.Estado != EstadosEvento.Cancelado)
             {
-                <form asp-controller="Eventos" asp-action="Cancelar" asp-route-id="@Model.EventoId" method="post">
-                    <button type="submit" class="kro-btn kro-btn-alert-outline">Cancelar evento</button>
+                <form asp-controller="Eventos" asp-action="Cancelar" asp-route-id="@Model.EventoId" method="post" id="cancelarEventoForm">
+                    <button type="submit" class="kro-btn kro-btn-alert-outline" id="btnSolicitarCancelacion">Cancelar evento</button>
                     @Html.AntiForgeryToken()
                 </form>
             }
@@ -92,3 +92,49 @@
         <a asp-controller="Eventos" asp-action="Index" class="kro-btn kro-btn-outline">Volver</a>
     </div>
 </div>
+
+<div id="cancelarEventoModal" class="kro-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cancelarEventoTitulo" hidden>
+    <div class="kro-modal kro-card">
+        <div class="kro-modal-icon" aria-hidden="true">⚠️</div>
+        <div id="cancelarEventoTitulo" class="kro-card-title">Cancelar evento</div>
+        <p>¿Está seguro de que desea cancelar este evento? Se notificará a los usuarios inscritos.</p>
+        <div class="kro-modal-actions">
+            <button type="button" id="btnCancelarConfirmacion" class="kro-btn kro-btn-outline">No, volver</button>
+            <button type="button" id="btnConfirmarCancelacion" class="kro-btn kro-btn-alert">Sí, cancelar evento</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const formulario = document.getElementById('cancelarEventoForm');
+        const modal = document.getElementById('cancelarEventoModal');
+        const solicitarCancelacion = document.getElementById('btnSolicitarCancelacion');
+        const cancelarConfirmacion = document.getElementById('btnCancelarConfirmacion');
+        const confirmarCancelacion = document.getElementById('btnConfirmarCancelacion');
+
+        function cerrarModal() {
+            modal.setAttribute('hidden', 'true');
+            solicitarCancelacion.focus();
+        }
+
+        formulario.addEventListener('submit', function (event) {
+            event.preventDefault();
+            modal.removeAttribute('hidden');
+            confirmarCancelacion.focus();
+        });
+
+        cancelarConfirmacion.addEventListener('click', cerrarModal);
+        confirmarCancelacion.addEventListener('click', function () {
+            formulario.submit();
+        });
+
+        modal.addEventListener('click', function (event) {
+            if (event.target === modal) cerrarModal();
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !modal.hasAttribute('hidden')) cerrarModal();
+        });
+    });
+</script>

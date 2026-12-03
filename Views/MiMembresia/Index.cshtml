@@ -102,8 +102,14 @@
     {
         @foreach (var n in notificaciones)
         {
-            <div class="m-dato">
-                <span>@n.Mensaje</span>
+            <div class="m-dato" style="@(n.Tipo == "EVENTO_CANCELADO" ? "background:#f8d7da; color:#842029; padding:12px; border-radius:6px; margin-bottom:8px;" : "")">
+                <span>
+                    @if (n.Tipo == "EVENTO_CANCELADO")
+                    {
+                        <strong style="display:block; margin-bottom:4px;">Evento cancelado</strong>
+                    }
+                    @n.Mensaje
+                </span>
                 <small>@n.Fecha.ToString("dd/MM/yyyy HH:mm")</small>
             </div>
         }

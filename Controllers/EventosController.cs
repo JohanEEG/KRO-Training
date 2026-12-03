@@ -263,9 +263,41 @@ namespace KRO_Training_Performance.Controllers
             }
 
             evento.Estado = EstadosEvento.Cancelado;
+
+            var clientesNotificados = await _context.InscripcionEventos
+                .Where(i => i.EventoId == id && i.Estado != "CANCELADO")
+                .Select(i => i.ClienteId)
+                .Distinct()
+                .ToListAsync();
+
+            var mensaje = $"El evento '{evento.Nombre}' del {evento.Fecha:dd/MM/yyyy HH:mm} fue cancelado.";
+            var notificaciones = clientesNotificados
+                .Select(clienteId => new Notificacion
+                {
+                    UsuarioId = clienteId,
+                    Tipo = "EVENTO_CANCELADO",
+                    Mensaje = mensaje,
+                    Fecha = DateTime.Now,
+                    Estado = "NO_LEIDA"
+                })
+                .ToList();
+
+            if (notificaciones.Any())
+            {
+                _context.Notificacions.AddRange(notificaciones);
+            }
+
             await _context.SaveChangesAsync();
 
-            TempData["MensajeExito"] = "El evento fue cancelado correctamente. Las inscripciones existentes se conservaron.";
+            TempData["MensajeExito"] = notificaciones.Count == 0
+                ? "El evento fue cancelado correctamente. No había participantes inscritos para notificar."
+                : $"El evento fue cancelado correctamente. Se generaron {notificaciones.Count} notificación(es) para los usuarios inscritos.";
+
+            if (notificaciones.Count > 0)
+            {
+                TempData["MensajePopup"] = $"Se generaron {notificaciones.Count} notificación(es) para los usuarios inscritos.";
+            }
+
             return RedirectToAction(nameof(Index));
         }
 
