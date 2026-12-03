@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using KROTraining.Services;
 
 namespace KROTraining.Controllers
 {
@@ -11,10 +12,12 @@ namespace KROTraining.Controllers
     public class UsuariosController : Controller
     {
         private readonly KroTrainingContext _context;
+        private readonly IAuditoriaService _auditoriaService;
 
-        public UsuariosController(KroTrainingContext context)
+        public UsuariosController(KroTrainingContext context, IAuditoriaService auditoriaService)
         {
             _context = context;
+            _auditoriaService = auditoriaService;
         }
 
         [HttpGet]
@@ -56,6 +59,8 @@ namespace KROTraining.Controllers
 
             var reasignados = await ReasignarSiEsEntrenadorAsync(usuario.RolId);
 
+            await RegistrarAuditoriaAsync("ACTIVAR_USUARIO", $"Se activó el usuario {usuario.Nombre}.");
+
             TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de alta (activado) correctamente." +
                 (reasignados > 0 ? $" Se reasignaron {reasignados} cliente(s) entre los entrenadores." : "");
             return RedirectToAction(nameof(Index));
@@ -90,9 +95,24 @@ namespace KROTraining.Controllers
 
             var reasignados = await ReasignarSiEsEntrenadorAsync(usuario.RolId);
 
+            await RegistrarAuditoriaAsync("DESACTIVAR_USUARIO", $"Se desactivó el usuario {usuario.Nombre}.");
+
             TempData["MensajeExito"] = $"El usuario {usuario.Nombre} fue dado de baja correctamente." +
                 (reasignados > 0 ? $" Se reasignaron {reasignados} cliente(s) entre los entrenadores." : "");
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task RegistrarAuditoriaAsync(string accion, string descripcion)
+        {
+            if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
+            {
+                await _auditoriaService.RegistrarAsync(
+                    usuarioId,
+                    accion,
+                    "Usuarios",
+                    descripcion,
+                    "EXITOSA");
+            }
         }
 
         // Si el usuario es entrenador, al activarlo o darlo de baja se reparten de nuevo los clientes.

@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using KROTraining.Services;
 
 namespace KROTraining.Controllers
 {
@@ -15,13 +16,16 @@ namespace KROTraining.Controllers
     {
         private readonly KroTrainingContext _context;
         private readonly IPasswordHasher<Usuario> _passwordHasher;
+        private readonly IAuditoriaService _auditoriaService;
 
         public CuentaController(
             KroTrainingContext context,
-            IPasswordHasher<Usuario> passwordHasher)
+            IPasswordHasher<Usuario> passwordHasher,
+            IAuditoriaService auditoriaService)
         {
             _context = context;
             _passwordHasher = passwordHasher;
+            _auditoriaService = auditoriaService;
         }
 
         private bool VerificarContrasena(
@@ -171,6 +175,13 @@ namespace KROTraining.Controllers
             var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity));
 
+            await _auditoriaService.RegistrarAsync(
+                usuario.UsuarioId,
+                "INICIO_SESION",
+                "Cuenta",
+                "El usuario inició sesión correctamente.",
+                "EXITOSA");
+
             // HU-29: aviso de membresía vencida / por vencer al iniciar sesión
             if (usuario.Rol?.Nombre == "CLIENTE")
             {
@@ -200,6 +211,16 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
+            {
+                await _auditoriaService.RegistrarAsync(
+                    usuarioId,
+                    "CIERRE_SESION",
+                    "Cuenta",
+                    "El usuario cerró sesión.",
+                    "EXITOSA");
+            }
+
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login", "Cuenta");
         }

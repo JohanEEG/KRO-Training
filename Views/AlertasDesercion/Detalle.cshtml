@@ -1,0 +1,37 @@
+@model KROTraining.Models.AlertaDesercion
+
+@{
+    ViewData["Title"] = "Detalle de alerta";
+}
+
+<h1 class="kro-page-title">Detalle de alerta de deserción</h1>
+<partial name="_Mensajes" />
+
+<div class="kro-card" style="max-width:750px; margin:0 auto;">
+    <dl class="kro-form-grid">
+        <div class="kro-form-group"><dt class="kro-form-label">Cliente</dt><dd>@Model.Cliente.Usuario.Nombre</dd></div>
+        <div class="kro-form-group"><dt class="kro-form-label">Nivel de riesgo</dt><dd>@Model.NivelRiesgo</dd></div>
+        <div class="kro-form-group"><dt class="kro-form-label">Fecha de generación</dt><dd>@Model.FechaGeneracion.ToString("dd/MM/yyyy HH:mm")</dd></div>
+        <div class="kro-form-group"><dt class="kro-form-label">Estado</dt><dd>@Model.Estado</dd></div>
+        <div class="kro-form-group" style="grid-column:1 / -1;"><dt class="kro-form-label">Motivo</dt><dd>@Model.Motivo</dd></div>
+    </dl>
+
+    @if (Model.Estado == "PENDIENTE")
+    {
+        <div class="kro-actions">
+            <form asp-controller="AlertasDesercion" asp-action="CambiarEstado" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AlertaId" value="@Model.AlertaId" />
+                <input type="hidden" name="Estado" value="ATENDIDA" />
+                <button type="submit" class="kro-btn kro-btn-primary">Marcar como atendida</button>
+            </form>
+            <form asp-controller="AlertasDesercion" asp-action="CambiarEstado" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AlertaId" value="@Model.AlertaId" />
+                <input type="hidden" name="Estado" value="DESCARTADA" />
+                <button type="submit" class="kro-btn kro-btn-alert-outline">Descartar</button>
+            </form>
+        </div>
+    }
+    <a asp-action="Index" class="kro-btn kro-btn-outline">Volver</a>
+</div>

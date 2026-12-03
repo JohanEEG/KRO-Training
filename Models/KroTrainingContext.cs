@@ -17,6 +17,8 @@ public partial class KroTrainingContext : DbContext
 
     public virtual DbSet<Administrador> Administradors { get; set; }
 
+    public virtual DbSet<AlertaDesercion> AlertasDesercion { get; set; }
+
     public virtual DbSet<AsignacionRutina> AsignacionRutinas { get; set; }
 
     public virtual DbSet<Asistencium> Asistencia { get; set; }
@@ -26,6 +28,8 @@ public partial class KroTrainingContext : DbContext
     public virtual DbSet<CalificacionRecomendacion> CalificacionRecomendacions { get; set; }
 
     public virtual DbSet<Cliente> Clientes { get; set; }
+
+    public virtual DbSet<ConfiguracionGeneral> ConfiguracionesGenerales { get; set; }
 
     public virtual DbSet<MedidaCorporal> MedidasCorporales { get; set; }
 
@@ -177,16 +181,53 @@ public partial class KroTrainingContext : DbContext
             entity.Property(e => e.Accion)
                 .HasMaxLength(100)
                 .HasColumnName("accion");
+            entity.Property(e => e.Modulo)
+                .HasMaxLength(100)
+                .HasColumnName("modulo");
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(500)
+                .HasColumnName("descripcion");
             entity.Property(e => e.Detalle).HasColumnName("detalle");
             entity.Property(e => e.Fecha)
                 .HasDefaultValueSql("(sysdatetime())")
                 .HasColumnName("fecha");
             entity.Property(e => e.UsuarioId).HasColumnName("usuario_id");
+            entity.Property(e => e.Resultado)
+                .HasMaxLength(30)
+                .HasColumnName("resultado");
 
             entity.HasOne(d => d.Usuario).WithMany(p => p.Auditoria)
                 .HasForeignKey(d => d.UsuarioId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_AUDITORIA_USUARIO");
+        });
+
+        modelBuilder.Entity<AlertaDesercion>(entity =>
+        {
+            entity.HasKey(e => e.AlertaId);
+
+            entity.ToTable("ALERTA_DESERCION");
+
+            entity.HasIndex(e => new { e.ClienteId, e.NivelRiesgo, e.Estado }, "IX_ALERTA_DESERCION_CLIENTE_RIESGO_ESTADO");
+            entity.HasIndex(e => e.FechaGeneracion, "IX_ALERTA_DESERCION_FECHA");
+
+            entity.Property(e => e.AlertaId).HasColumnName("alerta_id");
+            entity.Property(e => e.ClienteId).HasColumnName("cliente_id");
+            entity.Property(e => e.PrediccionId).HasColumnName("prediccion_id");
+            entity.Property(e => e.NivelRiesgo).HasMaxLength(30).HasColumnName("nivel_riesgo");
+            entity.Property(e => e.Motivo).HasMaxLength(500).HasColumnName("motivo");
+            entity.Property(e => e.FechaGeneracion).HasDefaultValueSql("(sysdatetime())").HasColumnName("fecha_generacion");
+            entity.Property(e => e.Estado).HasMaxLength(30).HasColumnName("estado");
+
+            entity.HasOne(d => d.Cliente).WithMany(p => p.AlertasDesercion)
+                .HasForeignKey(d => d.ClienteId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ALERTA_DESERCION_CLIENTE");
+
+            entity.HasOne(d => d.Prediccion).WithMany(p => p.AlertasDesercion)
+                .HasForeignKey(d => d.PrediccionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ALERTA_DESERCION_PREDICCION");
         });
 
         modelBuilder.Entity<CalificacionRecomendacion>(entity =>
@@ -217,6 +258,32 @@ public partial class KroTrainingContext : DbContext
                 .HasForeignKey<CalificacionRecomendacion>(d => d.RecomendacionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_CALIFICACION_RECOMENDACION");
+        });
+
+        modelBuilder.Entity<ConfiguracionGeneral>(entity =>
+        {
+            entity.HasKey(e => e.ConfiguracionId);
+
+            entity.ToTable("CONFIGURACION_GENERAL");
+
+            entity.HasIndex(e => e.ConfiguracionId, "UQ_CONFIGURACION_GENERAL_UNICA").IsUnique();
+
+            entity.Property(e => e.ConfiguracionId).HasColumnName("configuracion_id");
+            entity.Property(e => e.NombreGimnasio).HasMaxLength(150).HasColumnName("nombre_gimnasio");
+            entity.Property(e => e.TelefonoContacto).HasMaxLength(30).HasColumnName("telefono_contacto");
+            entity.Property(e => e.CorreoInstitucional).HasMaxLength(150).HasColumnName("correo_institucional");
+            entity.Property(e => e.Direccion).HasMaxLength(250).HasColumnName("direccion");
+            entity.Property(e => e.DiasInactividadRiesgo).HasColumnName("dias_inactividad_riesgo");
+            entity.Property(e => e.UmbralRiesgoAlto).HasColumnType("decimal(5, 2)").HasColumnName("umbral_riesgo_alto");
+            entity.Property(e => e.AlertasDesercionActivas).HasColumnName("alertas_desercion_activas");
+            entity.Property(e => e.MensajeBienvenida).HasMaxLength(500).HasColumnName("mensaje_bienvenida");
+            entity.Property(e => e.FechaActualizacion).HasDefaultValueSql("(sysdatetime())").HasColumnName("fecha_actualizacion");
+            entity.Property(e => e.AdministradorId).HasColumnName("administrador_id");
+
+            entity.HasOne(d => d.Administrador).WithMany(p => p.ConfiguracionesGenerales)
+                .HasForeignKey(d => d.AdministradorId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CONFIGURACION_GENERAL_ADMINISTRADOR");
         });
 
         modelBuilder.Entity<Cliente>(entity =>

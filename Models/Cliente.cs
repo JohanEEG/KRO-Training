@@ -27,6 +27,8 @@ public partial class Cliente
     // Relaciones existentes
     public virtual ICollection<AsignacionRutina> AsignacionRutinas { get; set; } = new List<AsignacionRutina>();
 
+    public virtual ICollection<AlertaDesercion> AlertasDesercion { get; set; } = new List<AlertaDesercion>();
+
     public virtual ICollection<Asistencium> Asistencia { get; set; } = new List<Asistencium>();
 
     public virtual ICollection<CalificacionRecomendacion> CalificacionRecomendacions { get; set; } = new List<CalificacionRecomendacion>();

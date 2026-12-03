@@ -6,6 +6,7 @@ using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using KROTraining.Services;
 
 namespace KROTraining.Controllers
 {
@@ -13,10 +14,14 @@ namespace KROTraining.Controllers
     public class ControlAsistenciaController : Controller
     {
         private readonly KroTrainingContext _context;
+        private readonly IAuditoriaService _auditoriaService;
 
-        public ControlAsistenciaController(KroTrainingContext context)
+        public ControlAsistenciaController(
+            KroTrainingContext context,
+            IAuditoriaService auditoriaService)
         {
             _context = context;
+            _auditoriaService = auditoriaService;
         }
 
         // HU-55 — Como cliente quiero registrar mi ingreso al gimnasio
@@ -72,6 +77,13 @@ namespace KROTraining.Controllers
                 Hora = TimeOnly.FromDateTime(DateTime.Now)
             });
             await _context.SaveChangesAsync();
+
+            await _auditoriaService.RegistrarAsync(
+                usuarioId,
+                "REGISTRAR_ASISTENCIA",
+                "Asistencia",
+                "El cliente registró su ingreso.",
+                "EXITOSA");
 
             TempData["Mensaje"] = "¡Ha registrado su asistencia de hoy!";
             return RedirectToAction(nameof(RegistrarIngreso));

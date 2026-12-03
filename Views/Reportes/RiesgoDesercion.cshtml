@@ -40,7 +40,7 @@
 <form method="get" asp-controller="Reportes" asp-action="Desercion">
     <div class="kro-card">
         <div class="kro-card-title">
-            Parámetros de consulta (HU-51)
+            Parámetros de consulta
         </div>
 
         <div class="kro-form-grid">
@@ -94,6 +94,16 @@
     </div>
 </form>
 
+<form asp-controller="Reportes" asp-action="EvaluarDesercion" method="post" style="margin-bottom:20px;">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="kro-btn kro-btn-primary">
+        Ejecutar evaluación de riesgo
+    </button>
+    <small style="display:block; margin-top:8px; color:#6B7280;">
+        La evaluación utiliza la asistencia y la configuración actual. Las alertas solo se generan al ejecutar esta acción.
+    </small>
+</form>
+
 <div class="kro-stat-grid">
     <div class="kro-stat-card">
         <h3>CLIENTES EN RIESGO</h3>
@@ -117,12 +127,12 @@
 </div>
 
 <!-- =====================================================
-     HU-53: PRECISIÓN Y RENDIMIENTO DEL MODELO
+     PRECISIÓN Y RENDIMIENTO DEL MODELO
      ===================================================== -->
 <div class="kro-card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <div class="kro-card-title" style="margin:0;">
-            Precisión del modelo de deserción (HU-53)
+            Precisión del modelo de deserción
         </div>
         <span class="kro-badge kro-badge-gray">
             Cobertura de validación: @Model.CoberturaValidacionPorcentaje.ToString("N1", es)% (@Model.TotalValidadas / @Model.TotalPredicciones)
@@ -169,7 +179,7 @@
 </div>
 
 <!-- =====================================================
-     HU-51 & HU-52: REVISIÓN Y VALIDACIÓN DE PREDICCIONES
+     REVISIÓN Y VALIDACIÓN DE PREDICCIONES
      ===================================================== -->
 <div class="kro-card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
@@ -192,7 +202,7 @@
                     <th>Riesgo</th>
                     <th>Confiabilidad</th>
                     <th>Recomendación</th>
-                    <th>Validación (HU-52)</th>
+                    <th>Validación</th>
                 </tr>
             </thead>
             <tbody>

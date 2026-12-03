@@ -3,12 +3,16 @@ using KROTraining.Models;
 using Microsoft.AspNetCore.Identity;
 // Agregado para el manejo de la sesión y autenticación:
 using Microsoft.AspNetCore.Authentication.Cookies;
+using KROTraining.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
+builder.Services.AddScoped<IAlertaDesercionService, AlertaDesercionService>();
+builder.Services.AddScoped<IConfiguracionGeneralService, ConfiguracionGeneralService>();
 // --- CONFIGURACIÓN DE LA BASE DE DATOS ---
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<KroTrainingContext>(options =>

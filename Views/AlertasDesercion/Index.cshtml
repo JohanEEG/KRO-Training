@@ -1,0 +1,82 @@
+@model KROTraining.Models.AlertasDesercionFiltroViewModel
+
+@{
+    ViewData["Title"] = "Alertas de deserción";
+    var clientes = ViewBag.Clientes as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+}
+
+<h1 class="kro-page-title">Alertas de deserción</h1>
+<p class="kro-page-subtitle">Consulte y gestione las alertas generadas durante la evaluación de riesgo.</p>
+<partial name="_Mensajes" />
+
+<div class="kro-card">
+    <form method="get" class="kro-form-grid">
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="estado">Estado</label>
+            <select id="estado" name="estado" class="kro-form-control">
+                <option value="">Todos</option>
+                @foreach (var estado in new[] { "PENDIENTE", "ATENDIDA", "DESCARTADA" })
+                {
+                    <option value="@estado" selected="@(Model.Estado == estado)">@estado</option>
+                }
+            </select>
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="nivelRiesgo">Nivel</label>
+            <select id="nivelRiesgo" name="nivelRiesgo" class="kro-form-control">
+                <option value="">Todos</option>
+                <option value="ALTO" selected="@(Model.NivelRiesgo == "ALTO")">ALTO</option>
+            </select>
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="fechaInicio">Desde</label>
+            <input id="fechaInicio" name="fechaInicio" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="kro-form-control" />
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="fechaFin">Hasta</label>
+            <input id="fechaFin" name="fechaFin" type="date" value="@Model.FechaFin?.ToString("yyyy-MM-dd")" class="kro-form-control" />
+        </div>
+        <div class="kro-actions">
+            <button type="submit" class="kro-btn kro-btn-primary">Filtrar</button>
+        </div>
+    </form>
+</div>
+
+<div class="kro-card">
+    @if (!Model.Alertas.Any())
+    {
+        <p role="status">No hay alertas de deserción para los filtros seleccionados.</p>
+    }
+    else
+    {
+        <div class="kro-table-container">
+            <table class="kro-table">
+                <thead><tr><th>Cliente</th><th>Nivel</th><th>Motivo</th><th>Generada</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                @foreach (var alerta in Model.Alertas)
+                {
+                    <tr>
+                        <td>@alerta.NombreCliente</td>
+                        <td>@alerta.NivelRiesgo</td>
+                        <td>@alerta.Motivo</td>
+                        <td>@alerta.FechaGeneracion.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@alerta.Estado</td>
+                        <td>
+                            <a asp-action="Detalle" asp-route-id="@alerta.AlertaId" class="kro-btn kro-btn-small kro-btn-outline">Ver</a>
+                            @if (alerta.Estado == "PENDIENTE")
+                            {
+                                <form asp-action="CambiarEstado" method="post" style="display:inline;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="AlertaId" value="@alerta.AlertaId" />
+                                    <input type="hidden" name="Estado" value="ATENDIDA" />
+                                    <button type="submit" class="kro-btn kro-btn-small kro-btn-primary">Atender</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using KROTraining.Services;
 
 namespace KROTraining.Controllers
 {
@@ -14,10 +15,12 @@ namespace KROTraining.Controllers
     public class ClientesController : Controller
     {
         private readonly KroTrainingContext _context;
+        private readonly IAuditoriaService _auditoriaService;
 
-        public ClientesController(KroTrainingContext context)
+        public ClientesController(KroTrainingContext context, IAuditoriaService auditoriaService)
         {
             _context = context;
+            _auditoriaService = auditoriaService;
         }
 
         // Método auxiliar para redirigir o recargar según el rol del usuario autenticado
@@ -236,6 +239,16 @@ namespace KROTraining.Controllers
 
                     await _context.SaveChangesAsync();
                     await transaccion.CommitAsync();
+
+                    if (UsuarioActualId().HasValue)
+                    {
+                        await _auditoriaService.RegistrarAsync(
+                            UsuarioActualId()!.Value,
+                            "CREAR_CLIENTE",
+                            "Clientes",
+                            $"Se creó el cliente {nuevoUsuario.Nombre}.",
+                            "EXITOSA");
+                    }
 
                     return RedirigirSegunRol();
                 }

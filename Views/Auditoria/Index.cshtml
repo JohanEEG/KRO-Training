@@ -1,0 +1,38 @@
+@model KROTraining.Models.AuditoriaFiltroViewModel
+
+@{
+    ViewData["Title"] = "Registro de auditoría";
+    var usuarios = ViewBag.Usuarios as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+    var modulos = ViewBag.Modulos as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var acciones = ViewBag.Acciones as IEnumerable<string> ?? Enumerable.Empty<string>();
+}
+
+<h1 class="kro-page-title">Registro de auditoría</h1>
+<p class="kro-page-subtitle">Consulte las actividades realizadas en el sistema. Los registros son de solo lectura.</p>
+
+<div class="kro-card">
+    <form method="get" class="kro-form-grid">
+        <div class="kro-form-group"><label class="kro-form-label" for="usuarioId">Usuario</label><select name="usuarioId" id="usuarioId" class="kro-form-control"><option value="">Todos</option>@foreach (var usuario in usuarios) { <option value="@usuario.UsuarioId" selected="@(Model.UsuarioId == usuario.UsuarioId)">@usuario.Nombre</option> }</select></div>
+        <div class="kro-form-group"><label class="kro-form-label" for="modulo">Módulo</label><select name="modulo" id="modulo" class="kro-form-control"><option value="">Todos</option>@foreach (var modulo in modulos) { <option value="@modulo" selected="@(Model.Modulo == modulo)">@modulo</option> }</select></div>
+        <div class="kro-form-group"><label class="kro-form-label" for="accion">Acción</label><select name="accion" id="accion" class="kro-form-control"><option value="">Todas</option>@foreach (var accion in acciones) { <option value="@accion" selected="@(Model.Accion == accion)">@accion</option> }</select></div>
+        <div class="kro-form-group"><label class="kro-form-label" for="fechaInicio">Desde</label><input name="fechaInicio" id="fechaInicio" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="kro-form-control" /></div>
+        <div class="kro-form-group"><label class="kro-form-label" for="fechaFin">Hasta</label><input name="fechaFin" id="fechaFin" type="date" value="@Model.FechaFin?.ToString("yyyy-MM-dd")" class="kro-form-control" /></div>
+        <div class="kro-actions"><button type="submit" class="kro-btn kro-btn-primary">Consultar</button></div>
+    </form>
+</div>
+
+<div class="kro-card">
+    @if (!Model.Registros.Any())
+    {
+        <p role="status">No hay registros de auditoría para los filtros seleccionados.</p>
+    }
+    else
+    {
+        <div class="kro-table-container"><table class="kro-table"><thead><tr><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Descripción</th><th>Fecha</th><th>Resultado</th></tr></thead><tbody>
+        @foreach (var registro in Model.Registros)
+        {
+            <tr><td>@registro.NombreUsuario</td><td>@registro.Accion</td><td>@registro.Modulo</td><td>@registro.Descripcion</td><td>@registro.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@registro.Resultado</td></tr>
+        }
+        </tbody></table></div>
+    }
+</div>

@@ -13,5 +13,7 @@ public partial class Administrador
 
     public virtual Usuario Usuario { get; set; } = null!;
 
+    public virtual ICollection<ConfiguracionGeneral> ConfiguracionesGenerales { get; set; } = new List<ConfiguracionGeneral>();
+
     public virtual ICollection<ValidacionPrediccion> ValidacionPrediccions { get; set; } = new List<ValidacionPrediccion>();
 }

@@ -33,6 +33,58 @@ namespace KROTraining.Migrations
                     b.ToTable("ADMINISTRADOR", (string)null);
                 });
 
+            modelBuilder.Entity("KROTraining.Models.AlertaDesercion", b =>
+                {
+                    b.Property<int>("AlertaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("alerta_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AlertaId"));
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("int")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("FechaGeneracion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_generacion")
+                        .HasDefaultValueSql("(sysdatetime())");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("NivelRiesgo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("nivel_riesgo");
+
+                    b.Property<int>("PrediccionId")
+                        .HasColumnType("int")
+                        .HasColumnName("prediccion_id");
+
+                    b.HasKey("AlertaId");
+
+                    b.HasIndex("PrediccionId");
+
+                    b.HasIndex(new[] { "ClienteId", "NivelRiesgo", "Estado" }, "IX_ALERTA_DESERCION_CLIENTE_RIESGO_ESTADO");
+
+                    b.HasIndex(new[] { "FechaGeneracion" }, "IX_ALERTA_DESERCION_FECHA");
+
+                    b.ToTable("ALERTA_DESERCION", (string)null);
+                });
+
             modelBuilder.Entity("KROTraining.Models.AsignacionRutina", b =>
                 {
                     b.Property<int>("AsignacionId")
@@ -128,6 +180,12 @@ namespace KROTraining.Migrations
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("accion");
 
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("descripcion");
+
                     b.Property<string>("Detalle")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("detalle");
@@ -137,6 +195,18 @@ namespace KROTraining.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha")
                         .HasDefaultValueSql("(sysdatetime())");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("modulo");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("resultado");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int")
@@ -241,6 +311,77 @@ namespace KROTraining.Migrations
                     b.ToTable("CLIENTE", (string)null);
                 });
 
+            modelBuilder.Entity("KROTraining.Models.ConfiguracionGeneral", b =>
+                {
+                    b.Property<int>("ConfiguracionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("configuracion_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ConfiguracionId"));
+
+                    b.Property<int>("AdministradorId")
+                        .HasColumnType("int")
+                        .HasColumnName("administrador_id");
+
+                    b.Property<bool>("AlertasDesercionActivas")
+                        .HasColumnType("bit")
+                        .HasColumnName("alertas_desercion_activas");
+
+                    b.Property<string>("CorreoInstitucional")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("correo_institucional");
+
+                    b.Property<int>("DiasInactividadRiesgo")
+                        .HasColumnType("int")
+                        .HasColumnName("dias_inactividad_riesgo");
+
+                    b.Property<string>("Direccion")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("direccion");
+
+                    b.Property<DateTime>("FechaActualizacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_actualizacion")
+                        .HasDefaultValueSql("(sysdatetime())");
+
+                    b.Property<string>("MensajeBienvenida")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("mensaje_bienvenida");
+
+                    b.Property<string>("NombreGimnasio")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("nombre_gimnasio");
+
+                    b.Property<string>("TelefonoContacto")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("telefono_contacto");
+
+                    b.Property<decimal>("UmbralRiesgoAlto")
+                        .HasColumnType("decimal(5, 2)")
+                        .HasColumnName("umbral_riesgo_alto");
+
+                    b.HasKey("ConfiguracionId");
+
+                    b.HasIndex("AdministradorId");
+
+                    b.HasIndex(new[] { "ConfiguracionId" }, "UQ_CONFIGURACION_GENERAL_UNICA")
+                        .IsUnique();
+
+                    b.ToTable("CONFIGURACION_GENERAL", (string)null);
+                });
+
             modelBuilder.Entity("KROTraining.Models.Ejercicio", b =>
                 {
                     b.Property<int>("EjercicioId")
@@ -274,6 +415,17 @@ namespace KROTraining.Migrations
                     b.HasKey("EjercicioId");
 
                     b.ToTable("EJERCICIO", (string)null);
+                });
+
+            modelBuilder.Entity("KROTraining.Models.Empleado", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("EMPLEADO", (string)null);
                 });
 
             modelBuilder.Entity("KROTraining.Models.Entrenador", b =>
@@ -392,6 +544,54 @@ namespace KROTraining.Migrations
                     b.ToTable("EVENTO", (string)null);
                 });
 
+            modelBuilder.Entity("KROTraining.Models.FichaMedica", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("Alergias")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("alergias");
+
+                    b.Property<string>("ContactoEmergencia")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("contacto_emergencia");
+
+                    b.Property<string>("Medicamentos")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("medicamentos");
+
+                    b.Property<string>("Padecimientos")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("padecimientos");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("FICHA_MEDICA", (string)null);
+                });
+
+            modelBuilder.Entity("KROTraining.Models.HorarioPersonal", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<byte>("DiaSemana")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("dia_semana");
+
+                    b.Property<string>("Turno")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("turno");
+
+                    b.HasKey("UsuarioId", "DiaSemana");
+
+                    b.ToTable("HORARIO_PERSONAL", (string)null);
+                });
+
             modelBuilder.Entity("KROTraining.Models.HorarioTarea", b =>
                 {
                     b.Property<int>("HorarioId")
@@ -459,6 +659,50 @@ namespace KROTraining.Migrations
                     b.HasIndex("ClienteId");
 
                     b.ToTable("INSCRIPCION_EVENTO", (string)null);
+                });
+
+            modelBuilder.Entity("KROTraining.Models.MedidaCorporal", b =>
+                {
+                    b.Property<int>("MedidaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("medida_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MedidaId"));
+
+                    b.Property<decimal?>("Brazo")
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("brazo");
+
+                    b.Property<decimal?>("Cadera")
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("cadera");
+
+                    b.Property<decimal?>("Cintura")
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("cintura");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("int")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<decimal>("Estatura")
+                        .HasColumnType("decimal(3,2)")
+                        .HasColumnName("estatura");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha");
+
+                    b.Property<decimal>("Peso")
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("peso");
+
+                    b.HasKey("MedidaId");
+
+                    b.HasIndex("ClienteId");
+
+                    b.ToTable("MEDIDA_CORPORAL");
                 });
 
             modelBuilder.Entity("KROTraining.Models.Membresium", b =>
@@ -1050,6 +1294,10 @@ namespace KROTraining.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("completado");
 
+                    b.Property<int?>("DescansoSegundosAsignado")
+                        .HasColumnType("int")
+                        .HasColumnName("descanso_segundos_asignado");
+
                     b.Property<DateTime?>("FechaMarcado")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_marcado");
@@ -1063,9 +1311,17 @@ namespace KROTraining.Migrations
                         .HasColumnType("decimal(8, 2)")
                         .HasColumnName("peso_utilizado");
 
+                    b.Property<int?>("RepeticionesAsignadas")
+                        .HasColumnType("int")
+                        .HasColumnName("repeticiones_asignadas");
+
                     b.Property<int?>("RepeticionesRealizadas")
                         .HasColumnType("int")
                         .HasColumnName("repeticiones_realizadas");
+
+                    b.Property<int?>("SeriesAsignadas")
+                        .HasColumnType("int")
+                        .HasColumnName("series_asignadas");
 
                     b.Property<int?>("SeriesCompletadas")
                         .HasColumnType("int")
@@ -1297,6 +1553,25 @@ namespace KROTraining.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("KROTraining.Models.AlertaDesercion", b =>
+                {
+                    b.HasOne("KROTraining.Models.Cliente", "Cliente")
+                        .WithMany("AlertasDesercion")
+                        .HasForeignKey("ClienteId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ALERTA_DESERCION_CLIENTE");
+
+                    b.HasOne("KROTraining.Models.PrediccionDesercion", "Prediccion")
+                        .WithMany("AlertasDesercion")
+                        .HasForeignKey("PrediccionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ALERTA_DESERCION_PREDICCION");
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Prediccion");
+                });
+
             modelBuilder.Entity("KROTraining.Models.AsignacionRutina", b =>
                 {
                     b.HasOne("KROTraining.Models.Cliente", "Cliente")
@@ -1383,6 +1658,28 @@ namespace KROTraining.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("KROTraining.Models.ConfiguracionGeneral", b =>
+                {
+                    b.HasOne("KROTraining.Models.Administrador", "Administrador")
+                        .WithMany("ConfiguracionesGenerales")
+                        .HasForeignKey("AdministradorId")
+                        .IsRequired()
+                        .HasConstraintName("FK_CONFIGURACION_GENERAL_ADMINISTRADOR");
+
+                    b.Navigation("Administrador");
+                });
+
+            modelBuilder.Entity("KROTraining.Models.Empleado", b =>
+                {
+                    b.HasOne("KROTraining.Models.Usuario", "Usuario")
+                        .WithOne("Empleado")
+                        .HasForeignKey("KROTraining.Models.Empleado", "UsuarioId")
+                        .IsRequired()
+                        .HasConstraintName("FK_EMPLEADO_USUARIO");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("KROTraining.Models.Entrenador", b =>
                 {
                     b.HasOne("KROTraining.Models.Usuario", "Usuario")
@@ -1424,6 +1721,28 @@ namespace KROTraining.Migrations
                     b.Navigation("Administrador");
                 });
 
+            modelBuilder.Entity("KROTraining.Models.FichaMedica", b =>
+                {
+                    b.HasOne("KROTraining.Models.Usuario", "Usuario")
+                        .WithOne("FichaMedica")
+                        .HasForeignKey("KROTraining.Models.FichaMedica", "UsuarioId")
+                        .IsRequired()
+                        .HasConstraintName("FK_FICHA_MEDICA_USUARIO");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("KROTraining.Models.HorarioPersonal", b =>
+                {
+                    b.HasOne("KROTraining.Models.Usuario", "Usuario")
+                        .WithMany("HorarioPersonals")
+                        .HasForeignKey("UsuarioId")
+                        .IsRequired()
+                        .HasConstraintName("FK_HORARIO_PERSONAL_USUARIO");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("KROTraining.Models.HorarioTarea", b =>
                 {
                     b.HasOne("KROTraining.Models.Usuario", "Usuario")
@@ -1452,6 +1771,17 @@ namespace KROTraining.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Evento");
+                });
+
+            modelBuilder.Entity("KROTraining.Models.MedidaCorporal", b =>
+                {
+                    b.HasOne("KROTraining.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("KROTraining.Models.Membresium", b =>
@@ -1720,6 +2050,8 @@ namespace KROTraining.Migrations
 
             modelBuilder.Entity("KROTraining.Models.Administrador", b =>
                 {
+                    b.Navigation("ConfiguracionesGenerales");
+
                     b.Navigation("Eventos");
 
                     b.Navigation("ParametroRecomendacions");
@@ -1734,6 +2066,8 @@ namespace KROTraining.Migrations
 
             modelBuilder.Entity("KROTraining.Models.Cliente", b =>
                 {
+                    b.Navigation("AlertasDesercion");
+
                     b.Navigation("AsignacionRutinas");
 
                     b.Navigation("Asistencia");
@@ -1796,6 +2130,8 @@ namespace KROTraining.Migrations
 
             modelBuilder.Entity("KROTraining.Models.PrediccionDesercion", b =>
                 {
+                    b.Navigation("AlertasDesercion");
+
                     b.Navigation("ValidacionPrediccion");
                 });
 
@@ -1831,7 +2167,13 @@ namespace KROTraining.Migrations
 
                     b.Navigation("Cliente");
 
+                    b.Navigation("Empleado");
+
                     b.Navigation("Entrenador");
+
+                    b.Navigation("FichaMedica");
+
+                    b.Navigation("HorarioPersonals");
 
                     b.Navigation("HorarioTareas");
 

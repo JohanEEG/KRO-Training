@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Text;
 using KROTraining.Models;
+using KROTraining.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,20 @@ namespace KRO_Training_Performance.Controllers
     public class ReportesController : Controller
     {
         private readonly KroTrainingContext _context;
+        private readonly IAlertaDesercionService _alertaDesercionService;
+        private readonly IConfiguracionGeneralService _configuracionGeneralService;
+        private readonly IAuditoriaService _auditoriaService;
 
-        public ReportesController(KroTrainingContext context)
+        public ReportesController(
+            KroTrainingContext context,
+            IAlertaDesercionService alertaDesercionService,
+            IConfiguracionGeneralService configuracionGeneralService,
+            IAuditoriaService auditoriaService)
         {
             _context = context;
+            _alertaDesercionService = alertaDesercionService;
+            _configuracionGeneralService = configuracionGeneralService;
+            _auditoriaService = auditoriaService;
         }
 
         public IActionResult Index()
@@ -37,6 +48,95 @@ namespace KRO_Training_Performance.Controllers
 
             var vm = await ConstruirRiesgoDesercionAsync(inicio, final, nivelNormalizado);
             return View("RiesgoDesercion", vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EvaluarDesercion(CancellationToken cancellationToken)
+        {
+            var administradorId = await ResolverAdministradorIdAsync();
+            if (!administradorId.HasValue)
+            {
+                return Forbid();
+            }
+
+            try
+            {
+                var configuracion = await _configuracionGeneralService.ObtenerAsync(cancellationToken);
+                var hoy = DateOnly.FromDateTime(DateTime.Today);
+                var inicioHistorial = hoy.AddDays(-90);
+
+                var clientes = await _context.Clientes
+                    .AsNoTracking()
+                    .Include(c => c.Usuario)
+                    .Where(c => c.Usuario.Estado == "ACTIVO")
+                    .ToListAsync(cancellationToken);
+
+                var clienteIds = clientes.Select(c => c.UsuarioId).ToList();
+                var asistencias = await _context.Asistencia
+                    .AsNoTracking()
+                    .Where(a => clienteIds.Contains(a.ClienteId) && a.Fecha >= inicioHistorial && a.Fecha <= hoy)
+                    .ToListAsync(cancellationToken);
+
+                var generadas = 0;
+                foreach (var cliente in clientes)
+                {
+                    var historial = asistencias
+                        .Where(a => a.ClienteId == cliente.UsuarioId)
+                        .ToList();
+                    var ultimaAsistencia = historial.Count == 0
+                        ? (DateOnly?)null
+                        : historial.Max(a => a.Fecha);
+                    var diasInactividad = ultimaAsistencia.HasValue
+                        ? hoy.DayNumber - ultimaAsistencia.Value.DayNumber
+                        : configuracion.DiasInactividadRiesgo * 2;
+                    var frecuencia = historial.Select(a => a.Fecha).Distinct().Count();
+                    var puntajeInactividad = Math.Min(100m,
+                        diasInactividad * 100m / configuracion.DiasInactividadRiesgo);
+                    var puntajeFrecuencia = frecuencia == 0 ? 100m : Math.Max(0m, 100m - frecuencia * 3m);
+                    var puntajeRiesgo = Math.Round(puntajeInactividad * 0.7m + puntajeFrecuencia * 0.3m, 2);
+                    var nivel = puntajeRiesgo >= configuracion.UmbralRiesgoAlto
+                        ? "ALTO"
+                        : puntajeRiesgo >= configuracion.UmbralRiesgoAlto * 0.65m ? "MEDIO" : "BAJO";
+
+                    var prediccion = new PrediccionDesercion
+                    {
+                        ClienteId = cliente.UsuarioId,
+                        NivelRiesgo = nivel,
+                        Confiabilidad = puntajeRiesgo,
+                        Fecha = DateTime.Now
+                    };
+                    _context.PrediccionDesercions.Add(prediccion);
+                    await _context.SaveChangesAsync(cancellationToken);
+
+                    if (configuracion.AlertasDesercionActivas && nivel == "ALTO")
+                    {
+                        var motivo = ultimaAsistencia.HasValue
+                            ? $"El cliente acumula {diasInactividad} días sin asistencia y obtuvo un puntaje de riesgo de {puntajeRiesgo:N2}%."
+                            : "El cliente no registra asistencias en el historial evaluado.";
+                        if (await _alertaDesercionService.GenerarSiCorrespondeAsync(prediccion, motivo, cancellationToken))
+                        {
+                            generadas++;
+                        }
+                    }
+                }
+
+                await _auditoriaService.RegistrarAsync(
+                    administradorId.Value,
+                    "EVALUAR_DESERCION",
+                    "Reportes",
+                    $"Se evaluó el riesgo de deserción de {clientes.Count} cliente(s). Alertas nuevas: {generadas}.",
+                    "EXITOSA",
+                    cancellationToken);
+
+                TempData["ExitoDesercion"] = $"Evaluación completada. Se generaron {generadas} alerta(s) nuevas.";
+            }
+            catch (Exception ex) when (ex is DbUpdateException || ex is InvalidOperationException)
+            {
+                TempData["ErrorDesercion"] = "No se pudo completar la evaluación de deserción. Intente nuevamente.";
+            }
+
+            return RedirectToAction(nameof(Desercion));
         }
 
         [HttpPost]

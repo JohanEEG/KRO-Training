@@ -17,5 +17,7 @@ public partial class PrediccionDesercion
 
     public virtual Cliente Cliente { get; set; } = null!;
 
+    public virtual ICollection<AlertaDesercion> AlertasDesercion { get; set; } = new List<AlertaDesercion>();
+
     public virtual ValidacionPrediccion? ValidacionPrediccion { get; set; }
 }
