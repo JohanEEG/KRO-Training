@@ -57,9 +57,6 @@
                 </p>
             </div>
             <div>
-                <a asp-controller="Clientes" asp-action="MisClientes" class="kro-btn kro-clients-secondary">
-                    <i class="bi bi-arrow-left"></i> Volver a Mis Clientes
-                </a>
             </div>
         </div>
     </div>
@@ -176,7 +173,7 @@
     }
 
     <div class="kro-table-container">
-        <table class="kro-table">
+        <table data-paginar class="kro-table">
             <thead>
                 <tr>
                     <th>Fecha</th>

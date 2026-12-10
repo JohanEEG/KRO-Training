@@ -98,24 +98,4 @@ public static class MembresiaHelper
 
         return vm;
     }
-
-    public static async Task RegistrarNotificacionAsync(KroTrainingContext context, int usuarioId, MembresiaEstadoViewModel estado)
-    {
-        string tipo = estado.Estado == "VENCIDA" ? "MEMBRESIA_VENCIDA" : "MEMBRESIA_POR_VENCER";
-
-        bool yaExiste = await context.Notificacions
-            .AnyAsync(n => n.UsuarioId == usuarioId && n.Tipo == tipo && n.Fecha >= DateTime.Today);
-
-        if (yaExiste) return;
-
-        context.Notificacions.Add(new Notificacion
-        {
-            UsuarioId = usuarioId,
-            Tipo = tipo,
-            Mensaje = estado.Mensaje,
-            Fecha = DateTime.Now,
-            Estado = "NO_LEIDA"
-        });
-        await context.SaveChangesAsync();
-    }
 }

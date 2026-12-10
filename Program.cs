@@ -13,6 +13,8 @@ builder.Services.AddScoped<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<IAlertaDesercionService, AlertaDesercionService>();
 builder.Services.AddScoped<IConfiguracionGeneralService, ConfiguracionGeneralService>();
+builder.Services.AddScoped<ICorreoService, CorreoService>();
+builder.Services.AddScoped<INotificacionService, NotificacionService>();
 // --- CONFIGURACIÓN DE LA BASE DE DATOS ---
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<KroTrainingContext>(options =>

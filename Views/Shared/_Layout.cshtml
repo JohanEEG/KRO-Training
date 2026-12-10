@@ -1,6 +1,22 @@
 ﻿@using System.Security.Claims
+@inject KROTraining.Models.KroTrainingContext Db
 @{
     var userRole = User.FindFirst(ClaimTypes.Role)?.Value?.ToUpper() ?? "";
+    int notificacionesNoLeidas = 0;
+    if (User.Identity != null && User.Identity.IsAuthenticated &&
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var idUsuarioBandeja))
+    {
+        try
+        {
+            notificacionesNoLeidas = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
+                Db.Notificacions, n => n.UsuarioId == idUsuarioBandeja && n.Estado == "NO_LEIDA");
+        }
+        catch
+        {
+            // El contador es informativo: si falla, la página se muestra igual.
+            notificacionesNoLeidas = 0;
+        }
+    }
 
     // Identificación de Roles
     bool esAdmin = userRole == "ADMINISTRADOR" || userRole == "ADMIN" || User.IsInRole("Administrador") || User.IsInRole("ADMINISTRADOR");
@@ -218,7 +234,7 @@
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="MisMedidas" asp-action="Registrar">
+                        <a asp-controller="MisMedidas" asp-action="Historial">
                             📏
                             <span>Mis medidas</span>
                         </a>
@@ -314,20 +330,9 @@
                             </a>
                         </li>
                         <li>
-                            <a asp-controller="ConfiguracionGeneral" asp-action="Index">
-                                🛠️
-                                <span>Configuración general</span>
-                            </a>
-                        </li>
-                    }
-
-                    <!-- Roles y permisos (EXCLUSIVO ADMIN) -->
-                    @if (esAdmin)
-                    {
-                        <li>
-                            <a href="/Usuarios/Roles">
-                                🔐
-                                <span>Roles y permisos</span>
+                            <a asp-controller="PlanSemanal" asp-action="Index">
+                                🗓️
+                                <span>Plan semanal</span>
                             </a>
                         </li>
                     }
@@ -338,7 +343,7 @@
                         <li>
                             <a href="/Multimedia/CrearEjercicio">
                                 🎥
-                                <span>Multimedia</span>
+                                <span>Crear ejercicio</span>
                             </a>
                         </li>
                     }
@@ -392,33 +397,6 @@
                         </li>
                     }
 
-                    <!-- HU-38: Recomendaciones de rutinas (EXCLUSIVO ENTRENADOR) -->
-                    @if (esEntrenador)
-                    {
-                        <li>
-                            <a asp-controller="Recomendaciones" asp-action="Index">
-                                🧠
-                                <span>Recomendaciones</span>
-                            </a>
-                        </li>
-                    }
-
-                    <!-- HU-39: Parámetros de recomendación (EXCLUSIVO ADMIN) -->
-                    @if (esAdmin)
-                    {
-                        <li>
-                            <a asp-controller="ParametrosRecomendacion" asp-action="Index">
-                                ⚙️
-                                <span>Parámetros de recomendación</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a asp-controller="ConfiguracionGeneral" asp-action="Index">
-                                🛠️
-                                <span>Configuración general</span>
-                            </a>
-                        </li>
-                    }
 
                     <!-- Gestión de personal (EXCLUSIVO ADMIN) -->
                     @if (esAdmin)
@@ -505,6 +483,23 @@
                         <small>@rolVisible</small>
                     </div>
 
+                    @if (User.Identity != null && User.Identity.IsAuthenticated)
+                    {
+                        <a href="/Notificaciones/Index"
+                           class="kro-user-icon"
+                           title="Bandeja de entrada"
+                           aria-label="Bandeja de entrada, @notificacionesNoLeidas sin leer"
+                           style="position:relative; text-decoration:none; font-size:18px; margin-right:12px;">
+                            📥
+                            @if (notificacionesNoLeidas > 0)
+                            {
+                                <span style="position:absolute; top:-6px; right:-8px; background:#dc2626; color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 6px; min-width:18px; text-align:center;">
+                                    @(notificacionesNoLeidas > 99 ? "99+" : notificacionesNoLeidas.ToString())
+                                </span>
+                            }
+                        </a>
+                    }
+
                     <div class="kro-user-menu" id="kroUserMenu">
                         <button type="button"
                                 class="kro-user-icon kro-user-toggle"
@@ -538,6 +533,23 @@
 
             <!-- CONTENIDO DE LA VISTA -->
             <section class="kro-content">
+                @{
+                    // Botón Volver uniforme en todas las pantallas, salvo en Inicio.
+                    var controladorActual = ViewContext.RouteData.Values["controller"]?.ToString();
+                    var accionActual = ViewContext.RouteData.Values["action"]?.ToString();
+                    bool esInicio = string.Equals(controladorActual, "Home", StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(accionActual, "Index", StringComparison.OrdinalIgnoreCase);
+                    bool mostrarVolver = !esInicio && !(ViewData["OcultarVolver"] is true);
+                    string volverUrl = ViewData["VolverUrl"] as string ?? "/Home/Index";
+                }
+                @if (mostrarVolver)
+                {
+                    <div class="kro-volver-barra">
+                        <a href="@volverUrl" class="kro-volver" data-volver>
+                            <span aria-hidden="true">←</span> Volver
+                        </a>
+                    </div>
+                }
                 @RenderBody()
             </section>
 
@@ -551,14 +563,14 @@
     <!-- =====================================================
          MODAL DE CONFIRMACIÓN DE CIERRE DE SESIÓN
          ===================================================== -->
-    <div id="logoutModal" class="kro-modal-overlay" hidden>
+    <div id="logoutModal" class="kro-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitulo" hidden>
         <div class="kro-modal">
-            <div class="kro-modal-icon">🚪</div>
-            <div class="kro-card-title">Cerrar sesión</div>
+            <div class="kro-modal-icon" aria-hidden="true">🚪</div>
+            <div class="kro-card-title" id="logoutModalTitulo">Cerrar sesión</div>
             <p>¿Estás seguro de que deseas cerrar sesión?</p>
             <div class="kro-modal-actions">
-                <button type="button" id="btnCancelarLogout" class="kro-btn kro-btn-outline" style="padding: 8px 16px; cursor:pointer;">Cancelar</button>
-                <button type="button" id="btnConfirmarLogout" class="kro-btn kro-btn-secondary" style="padding: 8px 16px; cursor:pointer; background: #dc2626; color: white; border: none; border-radius: 4px;">Sí, cerrar sesión</button>
+                <button type="button" id="btnCancelarLogout" class="kro-btn kro-btn-outline">Cancelar</button>
+                <button type="button" id="btnConfirmarLogout" class="kro-btn kro-btn-alert">Sí, cerrar sesión</button>
             </div>
         </div>
     </div>
@@ -577,6 +589,8 @@
                     logoutForm.addEventListener('submit', function (event) {
                         event.preventDefault(); // Detiene el envío inmediato del form
                         formTarget = this;
+                        var menuUsuario = document.getElementById('kroUserDropdown');
+                        if (menuUsuario) menuUsuario.setAttribute('hidden', 'true'); // Que el menú no quede encima del modal
                         logoutModal.removeAttribute('hidden'); // Muestra el modal quitando el atributo hidden
                     });
                 }
@@ -668,6 +682,7 @@
     </script>
 
     <!-- SCRIPTS -->
+    <script src="~/js/kro-ui.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -1,254 +1,109 @@
-﻿@{
-    ViewData["Title"] = "Membresías Próximas a Vencer";
+﻿@model KROTraining.Models.MembresiasVencimientoViewModel
+
+@{
+    ViewData["Title"] = "Membresías y pagos";
+    string[] estados = { "PROXIMAS", "VENCIDAS", "TODAS" };
+    string EtiquetaEstado(string e) => e switch
+    {
+        "PROXIMAS" => "Próximas a vencer",
+        "VENCIDAS" => "Vencidas",
+        _ => "Todas"
+    };
 }
 
-<div class="kro-page-title">
-    Membresías próximas a vencer
-</div>
-
+<h1 class="kro-page-title">Membresías y pagos</h1>
 <p class="kro-page-subtitle">
-    Consulte las membresías que están próximas a finalizar para gestionar su renovación.
+    Consulte las membresías por vencer o vencidas, cambie su estado y cree los planes disponibles.
 </p>
 
+<partial name="_Mensajes" />
+
+<div class="kro-actions" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+    <a asp-controller="Membresias" asp-action="RegistrarPago" class="kro-btn kro-btn-primary">Registrar pago de membresía</a>
+</div>
 
 <div class="kro-card">
+    <div class="kro-card-title">Filtrar membresías</div>
 
-    <div class="kro-card-title">
-        Filtrar vencimientos
-    </div>
-
-
-    <div class="kro-form-grid">
-
+    <form method="get" asp-controller="Membresias" asp-action="ProximasVencer" class="kro-form-grid">
         <div class="kro-form-group">
-
-            <label class="kro-form-label">
-                Fecha inicial
-            </label>
-
-            <input type="date"
-                   class="kro-form-control" />
-
-        </div>
-
-
-        <div class="kro-form-group">
-
-            <label class="kro-form-label">
-                Fecha final
-            </label>
-
-            <input type="date"
-                   class="kro-form-control" />
-
-        </div>
-
-
-        <div class="kro-form-group">
-
-            <label class="kro-form-label">
-                Estado
-            </label>
-
-            <select class="kro-form-control">
-
-                <option>Próximas a vencer</option>
-                <option>Vencidas</option>
-                <option>Todas</option>
-
+            <label class="kro-form-label" for="estado">Estado</label>
+            <select id="estado" name="estado" class="kro-form-control">
+                @foreach (var e in estados)
+                {
+                    <option value="@e" selected="@(Model.Estado == e)">@EtiquetaEstado(e)</option>
+                }
             </select>
-
         </div>
-
-    </div>
-
-
-    <div class="kro-actions">
-
-        <button type="button"
-                class="kro-btn kro-btn-primary"
-                onclick="alert('Consulta realizada correctamente.');">
-            Consultar
-        </button>
-
-    </div>
-
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="fechaInicio">Vence desde</label>
+            <input id="fechaInicio" name="fechaInicio" type="date" class="kro-form-control" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label" for="fechaFin">Vence hasta</label>
+            <input id="fechaFin" name="fechaFin" type="date" class="kro-form-control" value="@Model.FechaFin?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="kro-actions">
+            <button type="submit" class="kro-btn kro-btn-primary">Consultar</button>
+            <a asp-controller="Membresias" asp-action="ProximasVencer" class="kro-btn kro-btn-outline">Limpiar</a>
+        </div>
+    </form>
 </div>
-
 
 <div class="kro-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+        <div class="kro-card-title" style="margin:0;">Membresías (@EtiquetaEstado(Model.Estado))</div>
+        <span class="kro-badge kro-badge-red">@Model.TotalProximas próximas a vencer (30 días)</span>
+    </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-
-        <div class="kro-card-title" style="margin:0;">
-            Membresías próximas a vencer
+    @if (!Model.Membresias.Any())
+    {
+        <p role="status">No hay membresías para los filtros seleccionados.</p>
+    }
+    else
+    {
+        <div class="kro-table-container">
+            <table data-paginar class="kro-table">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Plan</th>
+                        <th>Fecha de inicio</th>
+                        <th>Fecha de vencimiento</th>
+                        <th>Días restantes</th>
+                        <th>Estado</th>
+                        <th>Cambiar estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var m in Model.Membresias)
+                {
+                    <tr>
+                        <td>@m.NombreCliente</td>
+                        <td>@m.NombrePlan</td>
+                        <td>@m.FechaInicio.ToString("dd/MM/yyyy")</td>
+                        <td>@m.FechaFin.ToString("dd/MM/yyyy")</td>
+                        <td>@(m.DiasRestantes < 0 ? "Vencida" : m.DiasRestantes.ToString())</td>
+                        <td>@m.Estado</td>
+                        <td>
+                            <form asp-controller="Membresias" asp-action="CambiarEstado" method="post" style="display:flex; gap:6px; align-items:center;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="membresiaId" value="@m.MembresiaId" />
+                                <select name="estado" class="kro-form-control" aria-label="Nuevo estado">
+                                    @foreach (var op in new[] { "ACTIVA", "VENCIDA", "CANCELADA" })
+                                    {
+                                        <option value="@op" selected="@(m.Estado == op)">@op</option>
+                                    }
+                                </select>
+                                <button type="submit" class="kro-btn kro-btn-small kro-btn-outline">Guardar</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
-
-        <span class="kro-badge kro-badge-red">
-            5 próximas a vencer
-        </span>
-
-    </div>
-
-
-    <div class="kro-table-container">
-
-        <table class="kro-table">
-
-            <thead>
-
-                <tr>
-                    <th>Cliente</th>
-                    <th>Plan</th>
-                    <th>Fecha de inicio</th>
-                    <th>Fecha de vencimiento</th>
-                    <th>Días restantes</th>
-                    <th>Estado</th>
-                </tr>
-
-            </thead>
-
-
-            <tbody>
-
-                <tr>
-
-                    <td>
-                        Juan Pérez
-                    </td>
-
-                    <td>
-                        Membresía mensual
-                    </td>
-
-                    <td>
-                        20/07/2026
-                    </td>
-
-                    <td>
-                        20/08/2026
-                    </td>
-
-                    <td>
-                        <strong>3 días</strong>
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-red">
-                            Por vencer
-                        </span>
-
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        María Rodríguez
-                    </td>
-
-                    <td>
-                        Membresía mensual
-                    </td>
-
-                    <td>
-                        22/07/2026
-                    </td>
-
-                    <td>
-                        22/08/2026
-                    </td>
-
-                    <td>
-                        <strong>5 días</strong>
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-red">
-                            Por vencer
-                        </span>
-
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        Carlos Vargas
-                    </td>
-
-                    <td>
-                        Membresía trimestral
-                    </td>
-
-                    <td>
-                        25/05/2026
-                    </td>
-
-                    <td>
-                        25/08/2026
-                    </td>
-
-                    <td>
-                        <strong>8 días</strong>
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-gray">
-                            Próxima
-                        </span>
-
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        Ana González
-                    </td>
-
-                    <td>
-                        Membresía mensual
-                    </td>
-
-                    <td>
-                        01/08/2026
-                    </td>
-
-                    <td>
-                        01/09/2026
-                    </td>
-
-                    <td>
-                        <strong>15 días</strong>
-                    </td>
-
-                    <td>
-
-                        <span class="kro-badge kro-badge-gray">
-                            Próxima
-                        </span>
-
-                    </td>
-
-                </tr>
-
-            </tbody>
-
-        </table>
-
-    </div>
-
+    }
 </div>
 
-<partial name="_CrearPlan" />
-
+<partial name="_CrearPlan" model="Model" />

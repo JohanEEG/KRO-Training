@@ -1,0 +1,78 @@
+@model KROTraining.Models.MedidasDetalleViewModel
+
+@* Campos de medidas corporales capturados por el entrenador. El IMC se calcula con peso y estatura. *@
+<h2 class="kro-card-title" style="margin-top:8px;">Medidas corporales</h2>
+<p class="kro-page-subtitle">Ingrese las medidas que tome. Los campos vacíos no se guardan.</p>
+
+<div class="kro-form-grid">
+    <div class="kro-form-group">
+        <label asp-for="BrazoIzquierdo" class="kro-form-label"></label>
+        <input asp-for="BrazoIzquierdo" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="BrazoIzquierdo" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="BrazoDerecho" class="kro-form-label"></label>
+        <input asp-for="BrazoDerecho" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="BrazoDerecho" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="PiernaDerecha" class="kro-form-label"></label>
+        <input asp-for="PiernaDerecha" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="PiernaDerecha" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="PiernaIzquierda" class="kro-form-label"></label>
+        <input asp-for="PiernaIzquierda" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="PiernaIzquierda" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="Pecho" class="kro-form-label"></label>
+        <input asp-for="Pecho" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="Pecho" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="Cintura" class="kro-form-label"></label>
+        <input asp-for="Cintura" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="Cintura" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="Cadera" class="kro-form-label"></label>
+        <input asp-for="Cadera" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="Cadera" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="Abdomen" class="kro-form-label"></label>
+        <input asp-for="Abdomen" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="Abdomen" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="PantorrillaIzquierda" class="kro-form-label"></label>
+        <input asp-for="PantorrillaIzquierda" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="PantorrillaIzquierda" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="PantorrillaDerecha" class="kro-form-label"></label>
+        <input asp-for="PantorrillaDerecha" type="number" class="kro-form-control" min="1" max="300" step="0.01" />
+        <span asp-validation-for="PantorrillaDerecha" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="GrasaCorporalPorcentaje" class="kro-form-label"></label>
+        <input asp-for="GrasaCorporalPorcentaje" type="number" class="kro-form-control" min="0" max="100" step="0.01" />
+        <span asp-validation-for="GrasaCorporalPorcentaje" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="MasaMuscularPorcentaje" class="kro-form-label"></label>
+        <input asp-for="MasaMuscularPorcentaje" type="number" class="kro-form-control" min="0" max="100" step="0.01" />
+        <span asp-validation-for="MasaMuscularPorcentaje" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="GrasaVisceralPorcentaje" class="kro-form-label"></label>
+        <input asp-for="GrasaVisceralPorcentaje" type="number" class="kro-form-control" min="0" max="60" step="0.01" />
+        <span asp-validation-for="GrasaVisceralPorcentaje" style="color:#B42318;"></span>
+    </div>
+    <div class="kro-form-group">
+        <label asp-for="EdadMetabolica" class="kro-form-label"></label>
+        <input asp-for="EdadMetabolica" type="number" class="kro-form-control" min="1" max="120" step="1" />
+        <span asp-validation-for="EdadMetabolica" style="color:#B42318;"></span>
+    </div>
+</div>

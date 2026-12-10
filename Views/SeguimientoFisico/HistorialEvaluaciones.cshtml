@@ -61,7 +61,7 @@
     </div>
 
     <div class="kro-table-container">
-        <table class="kro-table">
+        <table data-paginar class="kro-table">
             <thead>
                 <tr>
                     <th>Badge</th>
@@ -116,7 +116,7 @@
     function irAProgreso() {
         var clienteId = document.getElementById("selectClienteId").value;
         if (!clienteId) {
-            alert("Por favor seleccione un cliente primero.");
+            KRO.avisar("Por favor seleccione un cliente primero.", { titulo: "Seleccione un cliente" });
             return;
         }
         window.location.href = '/SeguimientoFisico/ProgresoFisico/' + clienteId;

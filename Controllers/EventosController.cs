@@ -1,4 +1,5 @@
 ﻿using KROTraining.Models;
+using KROTraining.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,12 @@ namespace KRO_Training_Performance.Controllers
     public class EventosController : Controller
     {
         private readonly KroTrainingContext _context;
+        private readonly INotificacionService _notificacionService;
 
-        public EventosController(KroTrainingContext context)
+        public EventosController(KroTrainingContext context, INotificacionService notificacionService)
         {
             _context = context;
+            _notificacionService = notificacionService;
         }
 
         [HttpGet]
@@ -271,23 +274,15 @@ namespace KRO_Training_Performance.Controllers
                 .ToListAsync();
 
             var mensaje = $"El evento '{evento.Nombre}' del {evento.Fecha:dd/MM/yyyy HH:mm} fue cancelado.";
-            var notificaciones = clientesNotificados
-                .Select(clienteId => new Notificacion
-                {
-                    UsuarioId = clienteId,
-                    Tipo = "EVENTO_CANCELADO",
-                    Mensaje = mensaje,
-                    Fecha = DateTime.Now,
-                    Estado = "NO_LEIDA"
-                })
-                .ToList();
-
-            if (notificaciones.Any())
-            {
-                _context.Notificacions.AddRange(notificaciones);
-            }
 
             await _context.SaveChangesAsync();
+
+            // Se avisa en la bandeja de entrada y por correo a cada cliente inscrito.
+            var notificaciones = clientesNotificados;
+            if (notificaciones.Any())
+            {
+                await _notificacionService.NotificarAsync(notificaciones, "EVENTO_CANCELADO", "Evento cancelado", mensaje);
+            }
 
             TempData["MensajeExito"] = notificaciones.Count == 0
                 ? "El evento fue cancelado correctamente. No había participantes inscritos para notificar."

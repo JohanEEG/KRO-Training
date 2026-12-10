@@ -13,5 +13,8 @@ public partial class PlanMembresium
 
     public decimal Precio { get; set; }
 
+    // Cantidad de personas que cubre el plan (1 = individual).
+    public int NumeroPersonas { get; set; } = 1;
+
     public virtual ICollection<Membresium> Membresia { get; set; } = new List<Membresium>();
 }

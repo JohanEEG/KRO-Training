@@ -54,6 +54,59 @@ namespace KROTraining.Controllers
         }
 
         // ==========================================
+        // ELIMINAR EJERCICIO (solo si no está asignado a rutinas ni sesiones)
+        // ==========================================
+        [Authorize(Roles = "ADMINISTRADOR,ENTRENADOR")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarEjercicio(int id)
+        {
+            var ejercicio = await _context.Ejercicios
+                .Include(e => e.MultimediaEjercicios)
+                .FirstOrDefaultAsync(e => e.EjercicioId == id);
+
+            if (ejercicio == null)
+            {
+                TempData["MensajeError"] = "El ejercicio no existe o ya fue eliminado.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            bool enUso = await _context.RutinaEjercicios.AnyAsync(re => re.EjercicioId == id)
+                         || await _context.SesionEjercicios.AnyAsync(se => se.EjercicioId == id);
+
+            if (enUso)
+            {
+                TempData["MensajeError"] = $"No se puede eliminar \"{ejercicio.Nombre}\" porque está asignado a una o más rutinas o sesiones.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var archivos = ejercicio.MultimediaEjercicios.Select(m => m.Url).ToList();
+
+            _context.MultimediaEjercicios.RemoveRange(ejercicio.MultimediaEjercicios);
+            _context.Ejercicios.Remove(ejercicio);
+            await _context.SaveChangesAsync();
+
+            // Borra los archivos físicos asociados; si alguno falla no revierte la eliminación.
+            foreach (var url in archivos)
+            {
+                try
+                {
+                    var ruta = Path.Combine(_environment.WebRootPath, url.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                    if (System.IO.File.Exists(ruta))
+                    {
+                        System.IO.File.Delete(ruta);
+                    }
+                }
+                catch (IOException)
+                {
+                }
+            }
+
+            TempData["MensajeExito"] = $"El ejercicio \"{ejercicio.Nombre}\" se eliminó correctamente.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // ==========================================
         // HU-15: CREAR EJERCICIO
         // ==========================================
         [Authorize(Roles = "ADMINISTRADOR,ENTRENADOR")]

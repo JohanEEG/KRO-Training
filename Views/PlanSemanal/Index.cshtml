@@ -1,0 +1,121 @@
+@model KROTraining.Models.PlanSemanalViewModel
+
+@{
+    ViewData["Title"] = "Plan semanal de rutinas";
+    ViewData["VolverUrl"] = "/Rutinas/Index";
+    var hoy = KROTraining.Models.RutinaSemanal.DiaDeHoy();
+}
+
+<h1 class="kro-page-title">Plan semanal de rutinas</h1>
+<p class="kro-page-subtitle">
+    Elija qué rutina le toca a su cliente cada día de la semana. El cliente lo verá en <strong>Mi rutina</strong>.
+</p>
+
+<partial name="_Mensajes" />
+
+<div class="kro-card">
+    <div class="kro-card-title">Cliente</div>
+
+    @if (!Model.Clientes.Any())
+    {
+        <p role="status" style="margin:0;">No tiene clientes activos asignados.</p>
+    }
+    else
+    {
+        <form method="get" asp-action="Index" class="plan-cliente-form">
+            <label class="kro-form-label" for="clienteId">Seleccione un cliente</label>
+            <div class="plan-cliente-fila">
+                <select id="clienteId" name="clienteId" class="kro-form-control" onchange="this.form.submit()">
+                    <option value="">— Seleccione —</option>
+                    @foreach (var c in Model.Clientes)
+                    {
+                        <option value="@c.Id" selected="@(Model.ClienteId == c.Id)">@c.Nombre</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="kro-btn kro-btn-outline">Ver plan</button></noscript>
+            </div>
+        </form>
+    }
+</div>
+
+@if (Model.ClienteId.HasValue)
+{
+    <div class="kro-card">
+        <div class="kro-card-title">Semana de @Model.NombreCliente</div>
+
+        @if (!Model.Rutinas.Any())
+        {
+            <p role="status">
+                Todavía no tiene rutinas activas. Cree una en
+                <a asp-controller="Rutinas" asp-action="Crear">Rutinas</a> para poder armar el plan.
+            </p>
+        }
+        else
+        {
+            <form asp-action="Guardar" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="clienteId" value="@Model.ClienteId" />
+
+                <div class="kro-table-container">
+                    <table class="kro-table plan-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width:180px;">Día</th>
+                                <th scope="col">Rutina</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Dias.Count; i++)
+                            {
+                                var dia = Model.Dias[i];
+                                <tr class="@(dia.DiaSemana == hoy ? "plan-hoy" : "")">
+                                    <td>
+                                        <label for="dia-@dia.DiaSemana"><strong>@dia.NombreDia</strong></label>
+                                        @if (dia.DiaSemana == hoy)
+                                        {
+                                            <span class="kro-badge kro-badge-green" style="margin-left:6px;">Hoy</span>
+                                        }
+                                        <input type="hidden" name="dias[@i].DiaSemana" value="@dia.DiaSemana" />
+                                    </td>
+                                    <td>
+                                        <select id="dia-@dia.DiaSemana" name="dias[@i].RutinaId" class="kro-form-control">
+                                            <option value="">Descanso</option>
+                                            @foreach (var r in Model.Rutinas)
+                                            {
+                                                <option value="@r.Id" selected="@(dia.RutinaId == r.Id)">
+                                                    @r.Nombre@(string.IsNullOrWhiteSpace(r.Detalle) ? "" : $" ({r.Detalle.Trim(' ', '·')})")
+                                                </option>
+                                            }
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="kro-actions" style="justify-content:flex-end; margin-top:20px;">
+                    <a asp-action="Index" class="kro-btn kro-btn-alert-outline">Cancelar</a>
+                    <button type="submit" class="kro-btn kro-btn-primary">Guardar plan semanal</button>
+                </div>
+            </form>
+        }
+    </div>
+}
+
+<style>
+    .plan-cliente-fila {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        max-width: 480px;
+    }
+
+    .plan-tabla select {
+        min-width: 220px;
+    }
+
+    .plan-tabla tr.plan-hoy td {
+        background-color: #FFF7F7;
+    }
+</style>

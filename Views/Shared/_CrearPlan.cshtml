@@ -1,27 +1,27 @@
-﻿@{
-    var planes = ViewBag.Planes as List<KROTraining.Models.PlanMembresium> ?? new List<KROTraining.Models.PlanMembresium>();
+﻿@model KROTraining.Models.MembresiasVencimientoViewModel
+
+@{
     var exito = TempData["PlanExito"] as string;
     var error = TempData["PlanError"] as string;
     var vNombre = TempData["PlanNombre"] as string;
     var vDuracion = TempData["PlanDuracion"] as string;
     var vPrecio = TempData["PlanPrecio"] as string;
+    var vPersonas = TempData["PlanPersonas"] as string;
 }
 
 <div class="kro-card">
 
-    <div class="kro-card-title">
-        Crear plan de membresía
-    </div>
+    <div class="kro-card-title">Crear plan de membresía</div>
 
     @if (!string.IsNullOrEmpty(exito))
     {
-        <div class="kro-badge kro-badge-green" style="display:inline-block; padding:10px 16px; margin-bottom:16px;">
+        <div role="status" class="kro-badge kro-badge-green" style="display:inline-block; padding:10px 16px; margin-bottom:16px;">
             @exito
         </div>
     }
     @if (!string.IsNullOrEmpty(error))
     {
-        <div class="kro-badge kro-badge-red" style="display:inline-block; padding:10px 16px; margin-bottom:16px;">
+        <div role="alert" class="kro-badge kro-badge-red" style="display:inline-block; padding:10px 16px; margin-bottom:16px;">
             @error
         </div>
     }
@@ -32,31 +32,32 @@
         <div class="kro-form-grid">
 
             <div class="kro-form-group">
-                <label class="kro-form-label">Nombre del plan</label>
-                <input type="text" name="nombre" maxlength="100" class="kro-form-control"
-                       placeholder="Ej. Membresía anual" value="@vNombre" />
+                <label class="kro-form-label" for="planNombre">Nombre del plan *</label>
+                <input id="planNombre" type="text" name="nombre" maxlength="100" class="kro-form-control"
+                       placeholder="Ej. Familiar trimestral" value="@vNombre" required />
             </div>
 
             <div class="kro-form-group">
-                <label class="kro-form-label">Duración</label>
-                <select name="duracionMeses" class="kro-form-control">
-                    <option value="">Seleccione la duración</option>
-                    @foreach (var m in new[] { 1, 3, 6, 12 })
-                    {
-                        <option value="@m" selected="@(vDuracion == m.ToString())">@m @(m == 1 ? "mes" : "meses")</option>
-                    }
-                </select>
+                <label class="kro-form-label" for="planDuracion">Duración (meses) *</label>
+                <input id="planDuracion" type="number" name="duracionMeses" min="1" max="120" step="1" class="kro-form-control"
+                       placeholder="Ej. 2" value="@vDuracion" required />
             </div>
 
             <div class="kro-form-group">
-                <label class="kro-form-label">Precio (₡)</label>
-                <input type="number" name="precio" min="1" step="1" class="kro-form-control"
-                       placeholder="₡0" value="@vPrecio" />
+                <label class="kro-form-label" for="planPersonas">Cantidad de personas *</label>
+                <input id="planPersonas" type="number" name="numeroPersonas" min="1" max="100" step="1" class="kro-form-control"
+                       placeholder="Ej. 1 (individual)" value="@(string.IsNullOrEmpty(vPersonas) ? "1" : vPersonas)" required />
+            </div>
+
+            <div class="kro-form-group">
+                <label class="kro-form-label" for="planPrecio">Precio (₡) *</label>
+                <input id="planPrecio" type="number" name="precio" min="1" step="1" class="kro-form-control"
+                       placeholder="Ej. 25000" value="@vPrecio" required />
             </div>
 
         </div>
 
-        <div class="kro-actions">
+        <div class="kro-actions" style="margin-top:16px;">
             <button type="submit" class="kro-btn kro-btn-primary">Guardar plan</button>
         </div>
     </form>
@@ -65,25 +66,25 @@
 
 <div class="kro-card">
 
-    <div class="kro-card-title">
-        Planes disponibles
-    </div>
+    <div class="kro-card-title">Planes disponibles</div>
 
     <div class="kro-table-container">
-        <table class="kro-table">
+        <table data-paginar class="kro-table">
             <thead>
                 <tr>
                     <th>Plan</th>
                     <th>Duración</th>
+                    <th>Personas</th>
                     <th>Precio</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var p in planes)
+                @foreach (var p in Model.Planes)
                 {
                     <tr>
                         <td>@p.Nombre</td>
                         <td>@p.DuracionMeses @(p.DuracionMeses == 1 ? "mes" : "meses")</td>
+                        <td>@p.NumeroPersonas @(p.NumeroPersonas == 1 ? "persona" : "personas")</td>
                         <td>₡@p.Precio.ToString("N0")</td>
                     </tr>
                 }

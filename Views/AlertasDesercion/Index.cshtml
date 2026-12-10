@@ -10,12 +10,43 @@
 <partial name="_Mensajes" />
 
 <div class="kro-card">
+    <h2 class="kro-card-title">Parámetros de riesgo</h2>
+    <form asp-action="ActualizarConfiguracion" method="post" class="kro-form-grid">
+        @Html.AntiForgeryToken()
+        <div class="kro-form-group">
+            <label class="kro-form-label" asp-for="Configuracion.DiasInactividadRiesgo"></label>
+            <input asp-for="Configuracion.DiasInactividadRiesgo" type="number" min="1" max="365" class="kro-form-control" />
+            <span asp-validation-for="Configuracion.DiasInactividadRiesgo" class="text-danger"></span>
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label" asp-for="Configuracion.UmbralRiesgoAlto"></label>
+            <input asp-for="Configuracion.UmbralRiesgoAlto" type="number" min="0" max="100" step="0.01" class="kro-form-control" />
+            <span asp-validation-for="Configuracion.UmbralRiesgoAlto" class="text-danger"></span>
+        </div>
+        <div class="kro-form-group">
+            <label class="kro-form-label">
+                <input asp-for="Configuracion.AlertasDesercionActivas" type="checkbox" />
+                Activar alertas de deserción
+            </label>
+        </div>
+        <div class="kro-actions">
+            <button type="submit" class="kro-btn kro-btn-primary">Guardar parámetros</button>
+        </div>
+    </form>
+    <form asp-controller="Reportes" asp-action="EvaluarDesercion" method="post" style="margin-top:12px;">
+        @Html.AntiForgeryToken()
+        <p class="kro-page-subtitle">Al evaluar, las alertas pendientes se actualizan según el reporte de clientes en riesgo: si el cliente ya no está en riesgo alto, la alerta queda como RESUELTA.</p>
+        <button type="submit" class="kro-btn kro-btn-outline">Evaluar riesgo y sincronizar alertas</button>
+    </form>
+</div>
+
+<div class="kro-card">
     <form method="get" class="kro-form-grid">
         <div class="kro-form-group">
             <label class="kro-form-label" for="estado">Estado</label>
             <select id="estado" name="estado" class="kro-form-control">
                 <option value="">Todos</option>
-                @foreach (var estado in new[] { "PENDIENTE", "ATENDIDA", "DESCARTADA" })
+                @foreach (var estado in new[] { "PENDIENTE", "ATENDIDA", "DESCARTADA", "RESUELTA" })
                 {
                     <option value="@estado" selected="@(Model.Estado == estado)">@estado</option>
                 }
@@ -50,7 +81,7 @@
     else
     {
         <div class="kro-table-container">
-            <table class="kro-table">
+            <table data-paginar class="kro-table">
                 <thead><tr><th>Cliente</th><th>Nivel</th><th>Motivo</th><th>Generada</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                 @foreach (var alerta in Model.Alertas)

@@ -303,8 +303,9 @@ namespace KRO_Training_Performance.Controllers
 
                         // El peso y la estatura también quedan en el historial de medidas del cliente
                         // (Mis medidas / Mi evolución). Máximo una medida por cliente al día.
-                        var actualizoMedida = await MedidaCorporalHelper.GuardarPesoYEstaturaDelDiaAsync(
-                            _context, model.ClienteId!.Value, model.Peso!.Value, model.Estatura!.Value, fechaRegistroInicial);
+                        var actualizoMedida = await MedidaCorporalHelper.GuardarMedidasDelDiaAsync(
+                            _context, model.ClienteId!.Value, fechaRegistroInicial,
+                            model.Peso!.Value, model.Estatura!.Value, model, model.Edad);
 
                         await _context.SaveChangesAsync();
                         await transaccion.CommitAsync();
@@ -518,18 +519,26 @@ namespace KRO_Training_Performance.Controllers
                     EntrenadorId = entrenadorId.Value,
                     Fecha = fechaRegistro,
                     Peso = model.Peso,
-                    Estatura = model.Estatura,
-                    Medidas = model.Medidas,
+                    Medidas = null,
                     Observaciones = model.Observaciones,
                     Tipo = "Periódica"
                 };
 
                 _context.EvaluacionFisicas.Add(evaluacion);
 
-                // El peso y la estatura también quedan en el historial de medidas del cliente
-                // (Mis medidas / Mi evolución). Máximo una medida por cliente al día.
-                var actualizoMedida = await MedidaCorporalHelper.GuardarPesoYEstaturaDelDiaAsync(
-                    _context, cliente.UsuarioId, model.Peso!.Value, model.Estatura!.Value, fechaRegistro);
+                // Las medidas quedan en el historial del cliente (Mi evolución). Máximo una medida por día.
+                // La estatura no se pide en la evaluación periódica: se toma la última registrada.
+                var estatura = await MedidaCorporalHelper.ObtenerUltimaEstaturaAsync(_context, cliente.UsuarioId);
+                if (!estatura.HasValue)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "El cliente no tiene estatura registrada. Registre primero la evaluación inicial.");
+                    return View(model);
+                }
+
+                var actualizoMedida = await MedidaCorporalHelper.GuardarMedidasDelDiaAsync(
+                    _context, cliente.UsuarioId, fechaRegistro, model.Peso!.Value, estatura.Value, model);
 
                 await _context.SaveChangesAsync();
                 await transaccion.CommitAsync();

@@ -1,161 +1,71 @@
-﻿@{
-    ViewData["Title"] = "Registrar Pago";
+﻿@model KROTraining.Models.RegistrarPagoMembresiaViewModel
+
+@{
+    ViewData["Title"] = "Registrar pago de membresía";
 }
 
-<div class="kro-page-title">
-    Registrar pago
-</div>
-
+<h1 class="kro-page-title">Registrar pago de membresía</h1>
 <p class="kro-page-subtitle">
-    Registre los pagos de membresía para activar o renovar el acceso de los clientes.
+    Registre el pago de un plan para un cliente activo. Si el cliente ya tiene una membresía vigente, no se puede registrar otra hasta que venza.
 </p>
 
+<partial name="_Mensajes" />
 
-<div class="kro-card">
+<div class="kro-card" style="max-width:820px;">
+    <form asp-controller="Membresias" asp-action="RegistrarPago" method="post">
+        @Html.AntiForgeryToken()
 
-    <div class="kro-card-title">
-        Información del pago
-    </div>
-
-
-    <form>
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert" style="margin-bottom:14px;"></div>
 
         <div class="kro-form-grid">
-
             <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Cliente
-                </label>
-
-                <select class="kro-form-control">
-
-                    <option>Seleccione un cliente</option>
-                    <option>Juan Pérez</option>
-                    <option>María Rodríguez</option>
-                    <option>Carlos Vargas</option>
-                    <option>Ana González</option>
-
+                <label class="kro-form-label" asp-for="ClienteId">Cliente *</label>
+                <select asp-for="ClienteId" class="kro-form-control" required>
+                    <option value="">Seleccione un cliente</option>
+                    @foreach (var c in Model.Clientes)
+                    {
+                        <option value="@c.Id" selected="@(Model.ClienteId == c.Id)">@c.Nombre</option>
+                    }
                 </select>
-
+                <span asp-validation-for="ClienteId" class="text-danger"></span>
             </div>
 
-
             <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Plan de membresía
-                </label>
-
-                <select class="kro-form-control">
-
-                    <option>Seleccione un plan</option>
-                    <option>Membresía mensual - ₡25.000</option>
-                    <option>Membresía trimestral - ₡65.000</option>
-                    <option>Membresía semestral - ₡120.000</option>
-
+                <label class="kro-form-label" asp-for="PlanId">Plan *</label>
+                <select asp-for="PlanId" class="kro-form-control" required>
+                    <option value="">Seleccione un plan</option>
+                    @foreach (var p in Model.Planes)
+                    {
+                        <option value="@p.PlanId" selected="@(Model.PlanId == p.PlanId)">
+                            @p.Nombre — @p.DuracionMeses mes(es), @p.NumeroPersonas persona(s), ₡@p.Precio.ToString("N0")
+                        </option>
+                    }
                 </select>
-
+                <span asp-validation-for="PlanId" class="text-danger"></span>
             </div>
 
-
             <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Monto
-                </label>
-
-                <input type="number"
-                       class="kro-form-control"
-                       placeholder="₡0.00" />
-
-            </div>
-
-
-            <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Fecha de pago
-                </label>
-
-                <input type="date"
-                       class="kro-form-control"
-                       value="2026-08-17" />
-
-            </div>
-
-
-            <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Método de pago
-                </label>
-
-                <select class="kro-form-control">
-
-                    <option>Seleccione un método</option>
-                    <option>Efectivo</option>
-                    <option>Tarjeta</option>
-                    <option>Transferencia bancaria</option>
-
+                <label class="kro-form-label" asp-for="MetodoPago">Método de pago *</label>
+                <select asp-for="MetodoPago" class="kro-form-control" required>
+                    <option value="">Seleccione un método</option>
+                    @foreach (var metodo in new[] { "EFECTIVO", "SINPE", "TARJETA", "TRANSFERENCIA" })
+                    {
+                        <option value="@metodo" selected="@(Model.MetodoPago == metodo)">@metodo</option>
+                    }
                 </select>
-
+                <span asp-validation-for="MetodoPago" class="text-danger"></span>
             </div>
-
 
             <div class="kro-form-group">
-
-                <label class="kro-form-label">
-                    Número de comprobante
-                </label>
-
-                <input type="text"
-                       class="kro-form-control"
-                       placeholder="Ingrese el número de comprobante" />
-
+                <label class="kro-form-label" asp-for="Monto">Monto (₡)</label>
+                <input asp-for="Monto" type="number" min="1" step="1" class="kro-form-control" placeholder="Vacío = precio del plan" />
+                <span asp-validation-for="Monto" class="text-danger"></span>
             </div>
-
         </div>
 
-
-        <div class="kro-card"
-             style="margin-top:20px; background:#f8f9fa;">
-
-            <div class="kro-card-title">
-                Estado de membresía
-            </div>
-
-            <div style="display:flex; align-items:center; gap:12px;">
-
-                <span class="kro-badge kro-badge-green">
-                    Activa
-                </span>
-
-                <span>
-                    El pago registrado activará o renovará la membresía del cliente.
-                </span>
-
-            </div>
-
+        <div class="kro-actions" style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="kro-btn kro-btn-primary">Registrar pago</button>
+            <a asp-controller="Membresias" asp-action="ProximasVencer" class="kro-btn kro-btn-alert-outline">Cancelar</a>
         </div>
-
-
-        <div class="kro-actions">
-
-            <button type="button"
-                    class="kro-btn kro-btn-alert-outline">
-                Cancelar
-            </button>
-
-            <button type="button"
-                    class="kro-btn kro-btn-primary"
-                    onclick="alert('Pago registrado correctamente.');">
-                Registrar pago
-            </button>
-
-        </div>
-
     </form>
-
 </div>
-```

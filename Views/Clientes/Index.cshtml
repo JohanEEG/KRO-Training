@@ -254,14 +254,6 @@
                                         <span>Editar</span>
                                     </a>
 
-                                    <a asp-controller="SeguimientoFisico"
-                                       asp-action="ProgresoFisico"
-                                       asp-route-id="@item.UsuarioId"
-                                       class="kro-btn kro-action-btn kro-clients-secondary"
-                                       title="Ver progreso físico y observaciones">
-                                        <i class="bi bi-activity" aria-hidden="true"></i>
-                                        <span>Seguimiento</span>
-                                    </a>
 
                                     @if (!User.IsInRole("ENTRENADOR"))
                                     {
@@ -275,7 +267,7 @@
 
                                                 <button type="submit"
                                                         class="kro-btn kro-action-btn kro-clients-danger w-100"
-                                                        onclick="return confirm('¿Está seguro de desactivar a este cliente?');">
+                                                        data-confirmar="¿Está seguro de desactivar a este cliente?">
                                                     <i class="bi bi-person-dash" aria-hidden="true"></i>
                                                     <span>Desactivar</span>
                                                 </button>
@@ -291,7 +283,7 @@
 
                                                 <button type="submit"
                                                         class="kro-btn kro-action-btn kro-clients-success w-100"
-                                                        onclick="return confirm('¿Desea reactivar a este cliente?');">
+                                                        data-confirmar="¿Desea reactivar a este cliente?">
                                                     <i class="bi bi-person-check" aria-hidden="true"></i>
                                                     <span>Activar</span>
                                                 </button>

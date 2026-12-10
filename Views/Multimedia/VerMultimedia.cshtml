@@ -23,14 +23,12 @@
     <a asp-action="AdjuntarMultimedia"
        asp-route-id="@Model.EjercicioId"
        class="kro-btn kro-btn-primary kro-media-action-button">
-        <span>➕</span>
         Adjuntar multimedia
     </a>
 
     <a asp-controller="Multimedia"
        asp-action="Index"
        class="kro-btn kro-btn-outline kro-media-action-button">
-        <span>📋</span>
         Biblioteca multimedia
     </a>
 </div>
@@ -179,7 +177,6 @@
                         else
                         {
                             <div class="kro-media-missing">
-                                <span>📂</span>
                                 <p>Archivo sin dirección disponible</p>
                             </div>
                         }
@@ -210,7 +207,7 @@
                                    target="_blank"
                                    rel="noopener noreferrer"
                                    class="kro-btn kro-btn-small kro-btn-outline kro-media-open-button">
-                                    ↗ Abrir archivo
+                                    Abrir archivo
                                 </a>
                             }
                         </div>
@@ -240,7 +237,6 @@
             <a asp-action="AdjuntarMultimedia"
                asp-route-id="@Model.EjercicioId"
                class="kro-btn kro-btn-primary kro-media-action-button">
-                <span>➕</span>
                 Subir primer archivo
             </a>
         </div>
@@ -248,15 +244,6 @@
 </section>
 
 <!-- NAVEGACIÓN INFERIOR -->
-<div class="kro-actions kro-media-bottom-actions">
-
-    <a asp-controller="Multimedia"
-       asp-action="Index"
-       class="kro-btn kro-btn-outline kro-media-action-button">
-        ← Regresar a la biblioteca
-    </a>
-</div>
-
 <style>
     .kro-media-actions {
         display: flex;

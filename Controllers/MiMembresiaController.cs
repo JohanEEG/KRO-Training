@@ -23,16 +23,6 @@ namespace KROTraining.Controllers
 
             var estado = await MembresiaHelper.ObtenerEstadoAsync(_context, usuarioId);
 
-            var pendientes = await _context.Notificacions
-                .Where(n => n.UsuarioId == usuarioId && n.Estado == "NO_LEIDA")
-                .OrderByDescending(n => n.Fecha)
-                .ToListAsync();
-
-            ViewBag.Notificaciones = pendientes.ToList();
-
-            foreach (var n in pendientes) n.Estado = "LEIDA";
-            if (pendientes.Any()) await _context.SaveChangesAsync();
-
             return View(estado);
         }
 

@@ -79,7 +79,7 @@
     else
     {
         <div class="kro-table-container">
-            <table class="kro-table">
+            <table data-paginar class="kro-table">
                 <thead>
                     <tr>
                         <th scope="col">Fecha</th>
@@ -100,7 +100,7 @@
                             <td>
                                 <form asp-controller="Tareas" asp-action="Eliminar" asp-route-id="@t.HorarioId"
                                       method="post" style="display:inline;"
-                                      onsubmit="return confirm('¿Eliminar esta tarea?');">
+                                      data-confirmar="¿Eliminar esta tarea?">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="kro-btn kro-btn-small kro-btn-alert-outline"
                                             aria-label="@($"Eliminar tarea de {t.Usuario.Nombre}")">Eliminar</button>

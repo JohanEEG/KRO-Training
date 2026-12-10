@@ -1,0 +1,78 @@
+@model IEnumerable<KROTraining.Models.MedidaCorporal>
+
+@{
+    ViewData["Title"] = "Mis medidas";
+    string N(decimal? v) => v.HasValue ? v.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "—";
+}
+
+<h1 class="kro-page-title">Mis medidas</h1>
+<p class="kro-page-subtitle">
+    Historial de sus medidas corporales. Las registra su entrenador durante la evaluación física.
+</p>
+
+<div class="kro-card">
+    @if (!Model.Any())
+    {
+        <p role="status" style="margin:0; line-height:1.55;">
+            Todavía no tiene medidas registradas. Su entrenador las registrará en la próxima evaluación.
+        </p>
+    }
+    else
+    {
+        <div class="kro-table-container">
+            <table data-paginar class="kro-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Peso (kg)</th>
+                        <th>Estatura (m)</th>
+                        <th>IMC</th>
+                        <th>Pecho (cm)</th>
+                        <th>Cintura (cm)</th>
+                        <th>Cadera (cm)</th>
+                        <th>Abdomen (cm)</th>
+                        <th>Brazo izq. (cm)</th>
+                        <th>Brazo der. (cm)</th>
+                        <th>Pierna der. (cm)</th>
+                        <th>Pierna izq. (cm)</th>
+                        <th>Pantorrilla izq. (cm)</th>
+                        <th>Pantorrilla der. (cm)</th>
+                        <th>Grasa corporal (%)</th>
+                        <th>Masa muscular (%)</th>
+                        <th>Grasa visceral (%)</th>
+                        <th>Edad metabólica</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td>@m.Fecha.ToString("dd/MM/yyyy")</td>
+                        <td>@N(m.Peso)</td>
+                        <td>@N(m.Estatura)</td>
+                        <td>@N(m.Imc)</td>
+                        <td>@N(m.Pecho)</td>
+                        <td>@N(m.Cintura)</td>
+                        <td>@N(m.Cadera)</td>
+                        <td>@N(m.Abdomen)</td>
+                        <td>@N(m.BrazoIzquierdo)</td>
+                        <td>@N(m.BrazoDerecho)</td>
+                        <td>@N(m.PiernaDerecha)</td>
+                        <td>@N(m.PiernaIzquierda)</td>
+                        <td>@N(m.PantorrillaIzquierda)</td>
+                        <td>@N(m.PantorrillaDerecha)</td>
+                        <td>@N(m.GrasaCorporalPorcentaje)</td>
+                        <td>@N(m.MasaMuscularPorcentaje)</td>
+                        <td>@N(m.GrasaVisceralPorcentaje)</td>
+                        <td>@(m.EdadMetabolica?.ToString() ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div style="margin-top:20px;">
+    <a asp-controller="MisMedidas" asp-action="Evolucion" class="kro-btn kro-btn-outline">Ver evolución</a>
+</div>

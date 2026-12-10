@@ -1,4 +1,5 @@
 using KROTraining.Models;
+using KROTraining.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -18,10 +19,12 @@ namespace KROTraining.Controllers
         };
 
         private readonly KroTrainingContext _context;
+        private readonly INotificacionService _notificaciones;
 
-        public TareasController(KroTrainingContext context)
+        public TareasController(KroTrainingContext context, INotificacionService notificaciones)
         {
             _context = context;
+            _notificaciones = notificaciones;
         }
 
         // GET: /Tareas/Index
@@ -79,7 +82,7 @@ namespace KROTraining.Controllers
                 bool esPersonalActivo = await _context.Usuarios
                     .AnyAsync(u => u.UsuarioId == usuarioId &&
                                    u.Estado == "ACTIVO" &&
-                                   RolesPersonal.Contains(u.Rol.Nombre));
+                                   RolesPersonal.Contains(u.Rol.Nombre.ToUpper()));
 
                 if (!esPersonalActivo)
                 {
@@ -97,6 +100,19 @@ namespace KROTraining.Controllers
 
                 await _context.SaveChangesAsync();
                 TempData["MensajeExito"] = "La tarea fue asignada correctamente.";
+
+                try
+                {
+                    await _notificaciones.NotificarAsync(
+                        new[] { usuarioId },
+                        "TAREA_ASIGNADA",
+                        "Nueva tarea asignada",
+                        $"Se le asignó una tarea para el {fecha.Value:dd/MM/yyyy}: {tarea}");
+                }
+                catch
+                {
+                    // La tarea ya quedó guardada; el aviso es complementario.
+                }
             }
             catch
             {
@@ -127,7 +143,7 @@ namespace KROTraining.Controllers
             var personal = await _context.Usuarios
                 .AsNoTracking()
                 .Include(u => u.Rol)
-                .Where(u => u.Estado == "ACTIVO" && RolesPersonal.Contains(u.Rol.Nombre))
+                .Where(u => u.Estado == "ACTIVO" && RolesPersonal.Contains(u.Rol.Nombre.ToUpper()))
                 .OrderBy(u => u.Nombre)
                 .Select(u => new { u.UsuarioId, u.Nombre, Rol = u.Rol.Nombre })
                 .ToListAsync();

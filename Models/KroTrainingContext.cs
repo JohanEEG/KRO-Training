@@ -733,6 +733,9 @@ public partial class KroTrainingContext : DbContext
             entity.Property(e => e.Precio)
                 .HasColumnType("decimal(10, 2)")
                 .HasColumnName("precio");
+            entity.Property(e => e.NumeroPersonas)
+                .HasDefaultValue(1)
+                .HasColumnName("numero_personas");
         });
 
         modelBuilder.Entity<PrediccionDesercion>(entity =>

@@ -1,0 +1,80 @@
+@model IEnumerable<KROTraining.Models.Notificacion>
+
+@{
+    ViewData["Title"] = "Bandeja de entrada";
+    int pagina = ViewBag.Pagina ?? 1;
+    int noLeidas = ViewBag.NoLeidas ?? 0;
+}
+
+<h1 class="kro-page-title">Bandeja de entrada</h1>
+<p class="kro-page-subtitle">
+    Aquí llegan los avisos de KRÒ Training.
+    @if (ViewBag.RecibeCorreo == true)
+    {
+        <text>Las mismas notificaciones también se envían a su correo.</text>
+    }
+    else
+    {
+        <text>Su cuenta usa un correo de prueba, por lo que los avisos solo se muestran en este buzón.</text>
+    }
+</p>
+
+<partial name="_Mensajes" />
+
+<div class="kro-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+        <div class="kro-card-title" style="margin:0;">Notificaciones (@noLeidas sin leer)</div>
+        @if (noLeidas > 0)
+        {
+            <form asp-action="MarcarTodas" method="post" style="margin:0;">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="kro-btn kro-btn-outline kro-btn-small">Marcar todas como leídas</button>
+            </form>
+        }
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p role="status" style="margin:0;">No tiene notificaciones.</p>
+    }
+    else
+    {
+        <div class="kro-table-container">
+            <table class="kro-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Aviso</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var n in Model)
+                {
+                    bool leida = n.Estado == "LEIDA";
+                    <tr style="@(leida ? "" : "font-weight:600;")">
+                        <td>@n.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@n.Mensaje</td>
+                        <td>@(leida ? "Leída" : "No leída")</td>
+                        <td>
+                            @if (!leida)
+                            {
+                                <form asp-action="Marcar" asp-route-id="@n.NotificacionId" asp-route-pagina="@pagina" method="post" style="margin:0;">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="kro-btn kro-btn-small kro-btn-outline">Marcar leída</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (ViewBag.Paginacion is KROTraining.Models.PaginacionViewModel paginacion)
+        {
+            <partial name="_Paginacion" model="paginacion" />
+        }
+    }
+</div>

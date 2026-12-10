@@ -5,25 +5,18 @@
     ViewData["Title"] = "Mi evolución";
 }
 
-<div class="kro-page-title">Mi evolución</div>
+<h1 class="kro-page-title">Mi evolución</h1>
 
 <p class="kro-page-subtitle">
-    Consulte cómo cambian su peso y sus medidas corporales.
+    Consulte cómo cambian su peso y sus medidas corporales. Las registra su entrenador.
 </p>
 
 <div class="kro-card">
     @if (Model.Registros.Count == 0)
     {
-        <p role="status" style="margin:0 0 18px; line-height:1.55;">
-            Todavía no tiene medidas registradas.
-            Registre sus primeras medidas para comenzar.
+        <p role="status" style="margin:0; line-height:1.55;">
+            Todavía no tiene medidas registradas. Su entrenador las registrará en la próxima evaluación.
         </p>
-
-        <a asp-controller="MisMedidas"
-           asp-action="Registrar"
-           class="kro-btn kro-btn-primary">
-            Registrar medidas
-        </a>
     }
     else
     {
@@ -35,18 +28,23 @@
 
                 <select id="medidaSeleccionada" class="kro-form-control">
                     <option value="Peso">Peso (kg)</option>
-                    <option value="Estatura">Estatura (m)</option>
+                    <option value="Imc">IMC</option>
+                    <option value="GrasaCorporalPorcentaje">Grasa corporal (%)</option>
+                    <option value="MasaMuscularPorcentaje">Masa muscular (%)</option>
+                    <option value="GrasaVisceralPorcentaje">Grasa visceral (%)</option>
+                    <option value="EdadMetabolica">Edad metabólica</option>
+                    <option value="Pecho">Pecho (cm)</option>
                     <option value="Cintura">Cintura (cm)</option>
                     <option value="Cadera">Cadera (cm)</option>
-                    <option value="Brazo">Brazo (cm)</option>
+                    <option value="Abdomen">Abdomen (cm)</option>
+                    <option value="BrazoIzquierdo">Brazo izquierdo (cm)</option>
+                    <option value="BrazoDerecho">Brazo derecho (cm)</option>
+                    <option value="PiernaDerecha">Pierna derecha (cm)</option>
+                    <option value="PiernaIzquierda">Pierna izquierda (cm)</option>
+                    <option value="PantorrillaIzquierda">Pantorrilla izquierda (cm)</option>
+                    <option value="PantorrillaDerecha">Pantorrilla derecha (cm)</option>
                 </select>
             </div>
-
-            <a asp-controller="MisMedidas"
-               asp-action="Registrar"
-               class="kro-btn kro-btn-outline">
-                Registrar medidas
-            </a>
         </div>
 
         <p id="estadoGrafico"
@@ -89,6 +87,10 @@
     }
 </div>
 
+<div style="margin-top:20px;">
+    <a asp-controller="MisMedidas" asp-action="Historial" class="kro-btn kro-btn-outline">Ver historial de medidas</a>
+</div>
+
 @section Scripts {
     <script>
         (() => {
@@ -99,11 +101,25 @@
 
             const unidades = {
                 Peso: "kg",
-                Estatura: "m",
+                Imc: "",
+                GrasaCorporalPorcentaje: "%",
+                MasaMuscularPorcentaje: "%",
+                GrasaVisceralPorcentaje: "%",
+                EdadMetabolica: "años",
+                Pecho: "cm",
                 Cintura: "cm",
                 Cadera: "cm",
-                Brazo: "cm"
+                Abdomen: "cm",
+                BrazoIzquierdo: "cm",
+                BrazoDerecho: "cm",
+                PiernaDerecha: "cm",
+                PiernaIzquierda: "cm",
+                PantorrillaIzquierda: "cm",
+                PantorrillaDerecha: "cm"
             };
+
+            const etiquetas = {};
+            Array.from(selector.options).forEach(o => etiquetas[o.value] = o.text);
 
             const svg = document.getElementById("graficoEvolucion");
             const contenedor = document.getElementById("contenedorGrafico");
@@ -111,12 +127,12 @@
             const filas = document.getElementById("filasMedidas");
 
             const numero = new Intl.NumberFormat("es-CR", {
-                minimumFractionDigits: 2,
+                minimumFractionDigits: 0,
                 maximumFractionDigits: 2
             });
 
             const fechaCompleta = valor =>
-                new Date(valor).toLocaleString("es-CR");
+                new Date(valor).toLocaleDateString("es-CR");
 
             function elemento(nombre, atributos, texto) {
                 const nodo = document.createElementNS(
@@ -133,22 +149,23 @@
             function dibujar() {
                 const campo = selector.value;
                 const unidad = unidades[campo];
+                const sufijo = unidad ? ` ${unidad}` : "";
 
                 const puntos = registros
-                    .filter(r => r[campo] !== null &&
-                        r[campo] !== undefined)
+                    .filter(r => r[campo] !== null && r[campo] !== undefined)
                     .map(r => ({
                         fecha: r.Fecha,
                         tiempo: new Date(r.Fecha).getTime(),
                         valor: Number(r[campo])
-                    }));
+                    }))
+                    .sort((a, b) => a.tiempo - b.tiempo);
 
                 svg.replaceChildren();
                 filas.replaceChildren();
                 contenedor.hidden = true;
 
                 document.getElementById("tituloValor").textContent =
-                    `${campo} (${unidad})`;
+                    etiquetas[campo];
 
                 puntos.forEach(p => {
                     const fila = document.createElement("tr");
@@ -156,7 +173,7 @@
                     const valor = document.createElement("td");
 
                     fecha.textContent = fechaCompleta(p.fecha);
-                    valor.textContent = `${numero.format(p.valor)} ${unidad}`;
+                    valor.textContent = `${numero.format(p.valor)}${sufijo}`;
 
                     fila.append(fecha, valor);
                     filas.appendChild(fila);
@@ -170,47 +187,38 @@
 
                 if (puntos.length === 1) {
                     estado.textContent =
-                        "Información insuficiente: tiene un solo valor. " +
-                        "Registre esta medida nuevamente para comparar su evolución.";
+                        "Información insuficiente: solo hay un registro de esta medida. " +
+                        "Se necesita al menos otro registro para ver la evolución.";
                     return;
                 }
 
                 estado.textContent =
-                    `Evolución de ${campo.toLowerCase()}: ` +
-                    `${puntos.length} valores registrados.`;
+                    `${etiquetas[campo]}: ${puntos.length} registros.`;
 
                 contenedor.hidden = false;
                 svg.setAttribute("aria-label",
-                    `Evolución de ${campo.toLowerCase()} en ${unidad}. ` +
-                    "Consulte los valores exactos en la tabla.");
+                    `Evolución de ${etiquetas[campo]}. Consulte los valores exactos en la tabla.`);
 
                 const izquierda = 85;
                 const derecha = 865;
                 const arriba = 25;
                 const abajo = 285;
 
-                let minimo = Infinity;
-                let maximo = -Infinity;
+                let minimo = Math.min(...puntos.map(p => p.valor));
+                let maximo = Math.max(...puntos.map(p => p.valor));
 
-                puntos.forEach(p => {
-                    minimo = Math.min(minimo, p.valor);
-                    maximo = Math.max(maximo, p.valor);
-                });
-
-                const margen = Math.max((maximo - minimo) * 0.15, 0.1);
-                minimo = Math.max(0, minimo - margen);
-                maximo += margen;
+                const margen = Math.max((maximo - minimo) * 0.15, 0.5);
+                minimo = minimo - margen;
+                maximo = maximo + margen;
 
                 const inicio = puntos[0].tiempo;
                 const fin = puntos[puntos.length - 1].tiempo;
 
                 const x = p => fin === inicio
                     ? (izquierda + derecha) / 2
-                    : izquierda + (p.tiempo - inicio) /
-                    (fin - inicio) * (derecha - izquierda);
+                    : izquierda + (p.tiempo - inicio) / (fin - inicio) * (derecha - izquierda);
 
-                const y = p => abajo - (p.valor - minimo) /
-                    (maximo - minimo) * (abajo - arriba);
+                const y = p => abajo - (p.valor - minimo) / (maximo - minimo) * (abajo - arriba);
 
                 for (let i = 0; i <= 4; i++) {
                     const posicion = abajo - i * (abajo - arriba) / 4;
@@ -248,8 +256,7 @@
                         "http://www.w3.org/2000/svg", "title");
 
                     titulo.textContent =
-                        `${fechaCompleta(p.fecha)}: ` +
-                        `${numero.format(p.valor)} ${unidad}`;
+                        `${fechaCompleta(p.fecha)}: ${numero.format(p.valor)}${sufijo}`;
 
                     circulo.appendChild(titulo);
                 });

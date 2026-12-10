@@ -165,7 +165,7 @@ namespace KROTraining.Controllers
         // Solo el empleado dueño de la tarea: alterna entre PENDIENTE y REALIZADA.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "EMPLEADO")]
+        [Authorize(Roles = "ENTRENADOR,EMPLEADO")]
         public async Task<IActionResult> CambiarEstadoTarea(int id, string? origen)
         {
             if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int usuarioId))

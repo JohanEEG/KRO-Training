@@ -20,7 +20,6 @@
        asp-action="Index"
        class="kro-btn kro-btn-outline"
        style="display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; box-sizing:border-box;">
-        <span>📋</span>
         Biblioteca multimedia
     </a>
 </div>
@@ -152,7 +151,6 @@
             <div class="kro-multimedia-heading">
                 <div>
                     <h2 class="kro-multimedia-title">
-                        <span style="margin-right:8px;">📎</span>
                         Material multimedia
                     </h2>
 
@@ -217,7 +215,6 @@
 
             <button type="submit"
                     class="kro-btn kro-btn-primary kro-action-button">
-                <span>💾</span>
                 Guardar ejercicio
             </button>
 
@@ -367,7 +364,7 @@
             );
 
             if (archivoInvalido) {
-                alert("Seleccione únicamente archivos JPG, PNG, GIF, MP4 o MOV.");
+                KRO.avisar("Seleccione únicamente archivos JPG, PNG, GIF, MP4 o MOV.", { titulo: "Formato no permitido" });
                 input.value = "";
                 previewContainer.style.display = "none";
                 return;

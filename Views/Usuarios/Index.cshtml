@@ -63,7 +63,7 @@
         </div>
 
         <div class="kro-table-container" style="overflow-x:auto;">
-            <table class="kro-table" id="tablaUsuarios">
+            <table data-paginar class="kro-table" id="tablaUsuarios">
                 <thead>
                     <tr>
                         <th scope="col">Nombre</th>
@@ -142,6 +142,9 @@
             }
 
             aviso.hidden = visibles > 0;
+
+            // Recalcula la paginación de 10 sobre las filas que quedaron visibles.
+            if (window.KRO && KRO.repaginar) KRO.repaginar(tabla, 1);
         });
     })();
 </script>

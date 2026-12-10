@@ -12,6 +12,8 @@ public sealed class AlertaDesercionService : IAlertaDesercionService
     public const string EstadoPendiente = "PENDIENTE";
     public const string EstadoAtendida = "ATENDIDA";
     public const string EstadoDescartada = "DESCARTADA";
+    // El cliente ya no está en riesgo alto en la última evaluación (se sincroniza con el reporte de clientes en riesgo).
+    public const string EstadoResuelta = "RESUELTA";
 
     private readonly KroTrainingContext _context;
     private readonly ILogger<AlertaDesercionService> _logger;

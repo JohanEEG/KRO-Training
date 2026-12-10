@@ -48,7 +48,7 @@
     else
     {
         <div class="kro-table-container">
-            <table class="kro-table">
+            <table data-paginar class="kro-table">
                 <thead>
                     <tr>
                         <th scope="col">Nombre</th>
@@ -71,7 +71,7 @@
                             <td>@(colaborador.Telefono ?? "—")</td>
                             <td>@(colaborador.Rol?.Nombre ?? "Sin rol")</td>
                             <td>
-                                <span class="badge @(estaActivo ? "bg-success" : "bg-danger")">
+                                <span class="kro-badge @(estaActivo ? "kro-badge-green" : "kro-badge-red")">
                                     @colaborador.Estado
                                 </span>
                             </td>
@@ -106,7 +106,7 @@
                                             <button type="submit"
                                                     class="kro-btn kro-btn-small kro-btn-primary"
                                                     aria-label="@($"Reactivar a {colaborador.Nombre}")"
-                                                    onclick="return confirm('¿Desea reactivar a este colaborador?');">
+                                                    data-confirmar="¿Desea reactivar a este colaborador?">
                                                 Reactivar
                                             </button>
                                         </form>

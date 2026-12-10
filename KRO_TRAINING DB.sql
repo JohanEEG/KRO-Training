@@ -1507,3 +1507,104 @@ BEGIN
     PRINT 'Membresias de bienvenida creadas: ' + CAST(@creadas AS varchar(10));
 END
 GO
+
+/* ==========================================================================
+   Cambios se puede ejecutar varias veces.
+   Seleccionar TODO este bloque (desde este comentario hasta el ultimo GO) y
+   ejecutarlo en SSMS sobre la base KRO_Training.
+   ========================================================================== */
+
+-- 1. AUDITORIA: columnas usadas por el registro de auditoria y su reporte PDF
+IF COL_LENGTH('dbo.AUDITORIA', 'descripcion') IS NULL
+    ALTER TABLE dbo.AUDITORIA ADD descripcion NVARCHAR(500) NOT NULL
+        CONSTRAINT DF_AUDITORIA_descripcion DEFAULT N'';
+GO
+IF COL_LENGTH('dbo.AUDITORIA', 'modulo') IS NULL
+    ALTER TABLE dbo.AUDITORIA ADD modulo NVARCHAR(100) NOT NULL
+        CONSTRAINT DF_AUDITORIA_modulo DEFAULT N'';
+GO
+IF COL_LENGTH('dbo.AUDITORIA', 'resultado') IS NULL
+    ALTER TABLE dbo.AUDITORIA ADD resultado NVARCHAR(30) NOT NULL
+        CONSTRAINT DF_AUDITORIA_resultado DEFAULT N'';
+GO
+
+-- 2. ALERTA_DESERCION (alertas de desercion, sincronizadas con el reporte de riesgo)
+IF OBJECT_ID(N'dbo.ALERTA_DESERCION', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ALERTA_DESERCION
+    (
+        alerta_id         INT IDENTITY(1,1) NOT NULL,
+        cliente_id        INT NOT NULL,
+        prediccion_id     INT NOT NULL,
+        nivel_riesgo      NVARCHAR(30)  NOT NULL,
+        motivo            NVARCHAR(500) NOT NULL,
+        fecha_generacion  DATETIME2 NOT NULL CONSTRAINT DF_ALERTA_DESERCION_fecha DEFAULT (SYSDATETIME()),
+        estado            NVARCHAR(30)  NOT NULL,
+        CONSTRAINT PK_ALERTA_DESERCION PRIMARY KEY (alerta_id),
+        CONSTRAINT FK_ALERTA_DESERCION_CLIENTE FOREIGN KEY (cliente_id) REFERENCES dbo.CLIENTE (usuario_id),
+        CONSTRAINT FK_ALERTA_DESERCION_PREDICCION FOREIGN KEY (prediccion_id) REFERENCES dbo.PREDICCION_DESERCION (prediccion_id)
+    );
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ALERTA_DESERCION_CLIENTE_RIESGO_ESTADO' AND object_id = OBJECT_ID(N'dbo.ALERTA_DESERCION'))
+    CREATE INDEX IX_ALERTA_DESERCION_CLIENTE_RIESGO_ESTADO ON dbo.ALERTA_DESERCION (cliente_id, nivel_riesgo, estado);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ALERTA_DESERCION_FECHA' AND object_id = OBJECT_ID(N'dbo.ALERTA_DESERCION'))
+    CREATE INDEX IX_ALERTA_DESERCION_FECHA ON dbo.ALERTA_DESERCION (fecha_generacion);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ALERTA_DESERCION_prediccion_id' AND object_id = OBJECT_ID(N'dbo.ALERTA_DESERCION'))
+    CREATE INDEX IX_ALERTA_DESERCION_prediccion_id ON dbo.ALERTA_DESERCION (prediccion_id);
+GO
+
+-- 3. CONFIGURACION_GENERAL (solo parametros de riesgo; los demas campos tienen valor por defecto)
+IF OBJECT_ID(N'dbo.CONFIGURACION_GENERAL', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CONFIGURACION_GENERAL
+    (
+        configuracion_id           INT IDENTITY(1,1) NOT NULL,
+        nombre_gimnasio            NVARCHAR(150) NOT NULL CONSTRAINT DF_CONFIG_nombre DEFAULT N'KRO Training',
+        telefono_contacto          NVARCHAR(30)  NOT NULL CONSTRAINT DF_CONFIG_telefono DEFAULT N'',
+        correo_institucional       NVARCHAR(150) NOT NULL CONSTRAINT DF_CONFIG_correo DEFAULT N'',
+        direccion                  NVARCHAR(250) NOT NULL CONSTRAINT DF_CONFIG_direccion DEFAULT N'',
+        dias_inactividad_riesgo    INT NOT NULL CONSTRAINT DF_CONFIG_dias DEFAULT 30,
+        umbral_riesgo_alto         DECIMAL(5,2) NOT NULL CONSTRAINT DF_CONFIG_umbral DEFAULT 70,
+        alertas_desercion_activas  BIT NOT NULL CONSTRAINT DF_CONFIG_alertas DEFAULT 1,
+        mensaje_bienvenida         NVARCHAR(500) NOT NULL CONSTRAINT DF_CONFIG_bienvenida DEFAULT N'',
+        fecha_actualizacion        DATETIME2 NOT NULL CONSTRAINT DF_CONFIG_fecha DEFAULT (SYSDATETIME()),
+        administrador_id           INT NOT NULL,
+        CONSTRAINT PK_CONFIGURACION_GENERAL PRIMARY KEY (configuracion_id),
+        CONSTRAINT FK_CONFIGURACION_GENERAL_ADMINISTRADOR FOREIGN KEY (administrador_id) REFERENCES dbo.ADMINISTRADOR (usuario_id)
+    );
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CONFIGURACION_GENERAL_administrador_id' AND object_id = OBJECT_ID(N'dbo.CONFIGURACION_GENERAL'))
+    CREATE INDEX IX_CONFIGURACION_GENERAL_administrador_id ON dbo.CONFIGURACION_GENERAL (administrador_id);
+GO
+
+-- 4. MEDIDA_CORPORAL: nuevas medidas (todas opcionales)
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'edad') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD edad INT NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'pecho') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD pecho DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'brazo_izquierdo') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD brazo_izquierdo DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'brazo_derecho') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD brazo_derecho DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'pierna_derecha') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD pierna_derecha DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'pierna_izquierda') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD pierna_izquierda DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'abdomen') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD abdomen DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'pantorrilla_izquierda') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD pantorrilla_izquierda DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'pantorrilla_derecha') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD pantorrilla_derecha DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'imc') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD imc DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'grasa_corporal_porcentaje') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD grasa_corporal_porcentaje DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'masa_muscular_porcentaje') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD masa_muscular_porcentaje DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'grasa_visceral_porcentaje') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD grasa_visceral_porcentaje DECIMAL(5,2) NULL;
+IF COL_LENGTH('dbo.MEDIDA_CORPORAL', 'edad_metabolica') IS NULL ALTER TABLE dbo.MEDIDA_CORPORAL ADD edad_metabolica INT NULL;
+GO
+
+-- 5. PLAN_MEMBRESIA: numero de personas por plan (1 = individual)
+IF COL_LENGTH('dbo.PLAN_MEMBRESIA', 'numero_personas') IS NULL
+    ALTER TABLE dbo.PLAN_MEMBRESIA ADD numero_personas INT NOT NULL
+        CONSTRAINT DF_PLAN_MEMBRESIA_numero_personas DEFAULT 1;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PLAN_MEMBRESIA_numero_personas')
+    ALTER TABLE dbo.PLAN_MEMBRESIA ADD CONSTRAINT CK_PLAN_MEMBRESIA_numero_personas CHECK (numero_personas > 0);
+GO
+PRINT 'Bloque 2026-12 aplicado.';
+GO

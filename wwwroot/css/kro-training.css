@@ -621,7 +621,12 @@ body {
         border-bottom: 3px solid var(--kro-red);
     }
 
+    /* El fondo va en cada celda: pintado solo en el thead se veian rayas entre columnas. */
     .kro-table th {
+        background-color: var(--kro-black);
+        /* Con escala de pantalla 125-150 % quedaba una linea clara entre columnas: la sombra la tapa. */
+        box-shadow: 1px 0 0 var(--kro-black);
+        color: #FFFFFF;
         padding: 13px;
         text-align: left;
         font-family: 'Montserrat', 'Poppins', sans-serif;
@@ -1369,5 +1374,144 @@ body {
         inset: 0;
         background: rgba(0, 0, 0, 0.45);
         z-index: 999;
+    }
+}
+
+/* =========================================================
+   COMPONENTES COMUNES (kro-ui.js)
+   - Ventanas emergentes uniformes (confirmaciones y avisos)
+   - Paginacion de 10 filas en todos los listados
+   - Boton "Volver" uniforme en la parte superior de cada pagina
+   ========================================================= */
+
+/* El modal tiene su propio fondo: antes dependia de la clase kro-card
+   y el de cierre de sesion se veia transparente. */
+.kro-modal {
+    background-color: var(--kro-white, #FFFFFF);
+    border-radius: 10px;
+    padding: 28px 24px 24px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+    .kro-modal:hover {
+        transform: none;
+    }
+
+.kro-modal-actions .kro-btn {
+    min-width: 120px;
+}
+
+body.kro-modal-abierto {
+    overflow: hidden;
+}
+
+/* Paginacion */
+.kro-paginacion {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 20px;
+}
+
+.kro-paginacion-info {
+    width: 100%;
+    text-align: center;
+    font-size: 12px;
+    color: var(--kro-gray, #6B7280);
+    margin-top: 4px;
+}
+
+.kro-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 7px 11px;
+    border: 1px solid #D1D5DB;
+    border-radius: 7px;
+    background-color: #FFFFFF;
+    color: #374151;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+    .kro-page-btn:hover {
+        background-color: #EFF6FF;
+        border-color: #93C5FD;
+        color: #1D4ED8;
+    }
+
+    .kro-page-btn:focus-visible {
+        outline: 3px solid #93C5FD;
+        outline-offset: 2px;
+    }
+
+    .kro-page-btn[disabled] {
+        opacity: 0.45;
+        cursor: default;
+        background-color: #FFFFFF;
+        border-color: #D1D5DB;
+        color: #374151;
+    }
+
+.kro-page-btn-active,
+.kro-page-btn-active:hover {
+    color: #FFFFFF;
+    background-color: #2563EB;
+    border-color: #2563EB;
+    font-weight: 700;
+}
+
+.kro-page-ellipsis {
+    padding: 0 4px;
+    color: #9CA3AF;
+}
+
+/* Boton Volver (igual en todas las pantallas) */
+.kro-volver-barra {
+    margin: 0 0 14px;
+}
+
+.kro-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid #D1D5DB;
+    border-radius: 7px;
+    background-color: #FFFFFF;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+    .kro-volver:hover {
+        border-color: var(--kro-red);
+        color: var(--kro-red);
+    }
+
+    .kro-volver:focus-visible {
+        outline: 3px solid #93C5FD;
+        outline-offset: 2px;
+    }
+
+@media (max-width: 480px) {
+    .kro-paginacion {
+        gap: 5px;
+    }
+
+    .kro-page-btn {
+        min-width: 32px;
+        padding: 6px 8px;
     }
 }

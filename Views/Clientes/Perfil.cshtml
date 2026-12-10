@@ -13,7 +13,6 @@
 </p>
 
 <div class="kro-actions" style="margin-bottom:20px; flex-wrap:wrap;">
-    <a href="javascript:history.back()" class="kro-btn kro-btn-outline">Volver</a>
     <a asp-action="Editar" asp-route-id="@Model.UsuarioId" class="kro-btn kro-btn-primary">Editar cliente</a>
 </div>
 
@@ -71,6 +70,47 @@
             <div>@u.FechaRegistro.ToString("dd/MM/yyyy")</div>
         </div>
     </div>
+</div>
+
+<div class="kro-card" style="margin-bottom:20px;">
+    <div class="kro-card-title">Metas del cliente</div>
+
+    @{
+        var metasCliente = ViewBag.Metas as List<KROTraining.Models.Metum> ?? new List<KROTraining.Models.Metum>();
+    }
+
+    @if (!metasCliente.Any())
+    {
+        <p role="status" style="margin:0;">El cliente todavía no tiene metas registradas.</p>
+    }
+    else
+    {
+        <div class="kro-table-container">
+            <table class="kro-table">
+                <thead>
+                    <tr>
+                        <th>Meta</th>
+                        <th>Valor objetivo</th>
+                        <th>Inicio</th>
+                        <th>Fecha límite</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var meta in metasCliente)
+                {
+                    <tr>
+                        <td>@meta.Tipo</td>
+                        <td>@(meta.ValorObjetivo?.ToString("0.##") ?? "—")</td>
+                        <td>@meta.FechaInicio.ToString("dd/MM/yyyy")</td>
+                        <td>@(meta.FechaLimite?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td>@meta.Estado</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
 
 <div class="kro-card">

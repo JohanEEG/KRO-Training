@@ -82,16 +82,28 @@
 
             <div class="kro-form-group">
                 <label class="kro-form-label" for="EntrenadorId">Entrenador asignado</label>
-                <select id="EntrenadorId" name="EntrenadorId" class="kro-form-control">
-                    <option value="">Sin asignar</option>
-                    @foreach (var e in (ViewBag.Entrenadores as List<(int Id, string Nombre)>) ?? new())
-                    {
-                        <option value="@e.Id" selected="@(Model.EntrenadorId == e.Id)">@e.Nombre</option>
-                    }
-                </select>
-                <small style="display:block; margin-top:6px; color:#6B7280;">
-                    El entrenador asignado es quien ve al cliente en Mis clientes, rutinas, seguimiento y recomendaciones.
-                </small>
+                @if (User.IsInRole("ADMINISTRADOR"))
+                {
+                    <select id="EntrenadorId" name="EntrenadorId" class="kro-form-control">
+                        <option value="">Sin asignar</option>
+                        @foreach (var e in (ViewBag.Entrenadores as List<(int Id, string Nombre)>) ?? new())
+                        {
+                            <option value="@e.Id" selected="@(Model.EntrenadorId == e.Id)">@e.Nombre</option>
+                        }
+                    </select>
+                    <small style="display:block; margin-top:6px; color:#6B7280;">
+                        El entrenador asignado es quien ve al cliente en Mis clientes, rutinas y seguimiento.
+                    </small>
+                }
+                else
+                {
+                    var asignado = ((ViewBag.Entrenadores as List<(int Id, string Nombre)>) ?? new())
+                        .FirstOrDefault(e => e.Id == Model.EntrenadorId).Nombre;
+                    <input id="EntrenadorId" class="kro-form-control" value="@(asignado ?? "Sin asignar")" disabled />
+                    <small style="display:block; margin-top:6px; color:#6B7280;">
+                        Solo el administrador puede cambiar el entrenador asignado.
+                    </small>
+                }
             </div>
         </div>
 

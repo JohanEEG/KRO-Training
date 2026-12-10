@@ -22,7 +22,8 @@ public class AuditoriaController : Controller
         DateOnly? fechaFin,
         string? modulo,
         string? accion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int pagina = 1)
     {
         var query = _context.Auditoria
             .AsNoTracking()
@@ -40,6 +41,10 @@ public class AuditoriaController : Controller
         if (fechaFin.HasValue)
             query = query.Where(a => a.Fecha < fechaFin.Value.AddDays(1).ToDateTime(TimeOnly.MinValue));
 
+        // Paginación de 10 en el servidor: la auditoría crece con cada acción del sistema.
+        var paginacion = PaginacionViewModel.Crear(await query.CountAsync(cancellationToken), pagina);
+        ViewBag.Paginacion = paginacion;
+
         var model = new AuditoriaFiltroViewModel
         {
             UsuarioId = usuarioId,
@@ -49,6 +54,9 @@ public class AuditoriaController : Controller
             Accion = accion,
             Registros = await query
                 .OrderByDescending(a => a.Fecha)
+                .ThenByDescending(a => a.AuditoriaId)
+                .Skip(paginacion.Saltar)
+                .Take(paginacion.TamanoPagina)
                 .Select(a => new AuditoriaFilaViewModel
                 {
                     AuditoriaId = a.AuditoriaId,
@@ -63,8 +71,10 @@ public class AuditoriaController : Controller
                 .ToListAsync(cancellationToken)
         };
 
+        // Solo se listan entrenadores, clientes y empleados en el filtro de usuario.
         ViewBag.Usuarios = await _context.Usuarios
             .AsNoTracking()
+            .Where(u => u.Rol.Nombre == "ENTRENADOR" || u.Rol.Nombre == "CLIENTE" || u.Rol.Nombre == "EMPLEADO")
             .OrderBy(u => u.Nombre)
             .Select(u => new { u.UsuarioId, u.Nombre })
             .ToListAsync(cancellationToken);

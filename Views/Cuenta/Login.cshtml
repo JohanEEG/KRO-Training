@@ -44,6 +44,13 @@
                 Iniciar sesión
             </div>
 
+            @if (TempData["Mensaje"] is string mensajeLogin)
+            {
+                <div role="status" style="background-color:#d1e7dd; color:#0f5132; padding:10px; border-radius:5px; margin-bottom:15px; font-size:13px; text-align:center;">
+                    @mensajeLogin
+                </div>
+            }
+
             <!-- FORMULARIO DE ACCESO -->
             <form asp-controller="Cuenta"
                   asp-action="Login"

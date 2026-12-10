@@ -14,6 +14,29 @@ namespace KROTraining.ViewModels
         public DateTime FechaAsignacion { get; set; }
         public int? SesionEnProgresoId { get; set; }
         public List<ClienteRutinaEjercicioViewModel> Ejercicios { get; set; } = new();
+
+        // Plan semanal (si el entrenador lo armó). Vacío = el cliente solo tiene una rutina asignada.
+        public List<ClienteDiaRutinaViewModel> Semana { get; set; } = new();
+        public bool TienePlanSemanal => Semana.Count > 0;
+
+        // Día que se está mostrando (por defecto, hoy).
+        public byte DiaSeleccionado { get; set; }
+        public string NombreDiaSeleccionado { get; set; } = "";
+        public bool DiaSeleccionadoEsHoy { get; set; }
+        public bool DiaSeleccionadoEsDescanso { get; set; }
+    }
+
+    public class ClienteDiaRutinaViewModel
+    {
+        public byte DiaSemana { get; set; }
+        public string NombreDia { get; set; } = "";
+        public bool EsHoy { get; set; }
+        public int? RutinaId { get; set; }
+        public string? NombreRutina { get; set; }
+        public string? Objetivo { get; set; }
+        public string? Nivel { get; set; }
+        public int TotalEjercicios { get; set; }
+        public bool EsDescanso => RutinaId == null;
     }
 
     public class ClienteRutinaEjercicioViewModel
@@ -26,6 +49,10 @@ namespace KROTraining.ViewModels
         public int Repeticiones { get; set; }
         public int DescansoSegundos { get; set; }
         public bool Completado { get; set; }
+
+        // Imagen y video de referencia cargados en "Crear ejercicio".
+        public string? ImagenUrl { get; set; }
+        public string? VideoUrl { get; set; }
     }
 
     public class ClienteSesionViewModel

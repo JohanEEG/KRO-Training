@@ -7,18 +7,8 @@
     int totalPaginas = ViewBag.TotalPaginas ?? 1;
     int? clienteIdSel = ViewBag.ClienteIdSeleccionado as int?;
     string buscarCliente = ViewBag.BuscarCliente ?? "";
-    string actividadSel = ViewBag.ActividadSeleccionada ?? "";
 
     var listaClientes = ViewBag.ClientesList as IEnumerable<dynamic>;
-    var listaActividades = ViewBag.ActividadesList as List<string>
-        ?? new List<string>
-        {
-            "Spinning",
-            "Musculación",
-            "Crossfit",
-            "Funcional",
-            "Yoga"
-        };
 
     string fechaInicioTexto = ViewBag.FechaInicio != null
         ? ((DateOnly)ViewBag.FechaInicio).ToString("yyyy-MM-dd")
@@ -32,8 +22,7 @@
 <div class="kro-page-title">Historial de asistencia</div>
 
 <p class="kro-page-subtitle">
-    Consulta los registros de asistencia de los clientes y filtra por cliente,
-    actividad y rango de fechas.
+    Consulta los registros de asistencia de los clientes y filtra por cliente y rango de fechas.
 </p>
 
 <!-- NAVEGACIÓN RÁPIDA -->
@@ -43,13 +32,6 @@
        class="kro-attendance-nav-link kro-attendance-nav-active">
         <i class="bi bi-calendar-check" aria-hidden="true"></i>
         Historial de asistencia
-    </a>
-
-    <a asp-controller="Cuenta"
-       asp-action="Perfil"
-       class="kro-attendance-nav-link">
-        <i class="bi bi-person-circle" aria-hidden="true"></i>
-        Mi perfil
     </a>
 
 </div>
@@ -108,38 +90,6 @@
                                 @item.NombreCompleto
                             </option>
                         }
-                    }
-                }
-            </select>
-        </div>
-
-        <div class="kro-attendance-filter-field kro-attendance-activity-field">
-            <label class="kro-form-label" for="actividad">
-                Actividad o clase
-            </label>
-
-            <select id="actividad"
-                    name="actividad"
-                    class="kro-form-control">
-
-                @if (string.IsNullOrEmpty(actividadSel))
-                {
-                    <option value="" selected>Todas las actividades</option>
-                }
-                else
-                {
-                    <option value="">Todas las actividades</option>
-                }
-
-                @foreach (var act in listaActividades)
-                {
-                    if (actividadSel == act)
-                    {
-                        <option value="@act" selected>@act</option>
-                    }
-                    else
-                    {
-                        <option value="@act">@act</option>
                     }
                 }
             </select>
@@ -223,8 +173,6 @@
                     <tr>
                         <th>N.º Badge</th>
                         <th>Cliente</th>
-                        <th>Cédula</th>
-                        <th>Actividad / Clase</th>
                         <th>Fecha</th>
                         <th>Hora de ingreso</th>
                         <th class="kro-attendance-status-column">Estado</th>
@@ -244,19 +192,6 @@
                             <td>
                                 <span class="kro-attendance-client-name">
                                     @(a.Cliente?.Usuario?.Nombre ?? "Cliente")
-                                </span>
-                            </td>
-
-                            <td>
-                                @(a.Cliente?.Usuario?.Cedula ?? "-")
-                            </td>
-
-                            <td>
-                                <span class="kro-attendance-activity">
-                                    <i class="bi bi-activity" aria-hidden="true"></i>
-                                    @(string.IsNullOrWhiteSpace(a.TipoActividad)
-                                        ? "Musculación General"
-                                        : a.TipoActividad)
                                 </span>
                             </td>
 
@@ -298,7 +233,6 @@
                        asp-action="HistorialAsistencia"
                        asp-route-pagina="@(paginaActual - 1)"
                        asp-route-clienteId="@clienteIdSel"
-                       asp-route-actividad="@actividadSel"
                        asp-route-buscarCliente="@buscarCliente"
                        asp-route-fechaInicio="@fechaInicioTexto"
                        asp-route-fechaFin="@fechaFinTexto"
@@ -314,7 +248,6 @@
                        asp-action="HistorialAsistencia"
                        asp-route-pagina="@i"
                        asp-route-clienteId="@clienteIdSel"
-                       asp-route-actividad="@actividadSel"
                        asp-route-buscarCliente="@buscarCliente"
                        asp-route-fechaInicio="@fechaInicioTexto"
                        asp-route-fechaFin="@fechaFinTexto"
@@ -330,7 +263,6 @@
                        asp-action="HistorialAsistencia"
                        asp-route-pagina="@(paginaActual + 1)"
                        asp-route-clienteId="@clienteIdSel"
-                       asp-route-actividad="@actividadSel"
                        asp-route-buscarCliente="@buscarCliente"
                        asp-route-fechaInicio="@fechaInicioTexto"
                        asp-route-fechaFin="@fechaFinTexto"

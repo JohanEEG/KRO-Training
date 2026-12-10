@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace KROTraining.Models
 {
-    public class RegistrarEvaluacionPeriodicaViewModel
+    public class RegistrarEvaluacionPeriodicaViewModel : MedidasDetalleViewModel
     {
         [Range(1, int.MaxValue,
             ErrorMessage = "El cliente seleccionado no es válido.")]
@@ -21,16 +21,14 @@ namespace KROTraining.Models
         [Display(Name = "Peso (kg)")]
         public decimal? Peso { get; set; }
 
-        [Required(ErrorMessage = "Ingrese la estatura del cliente.")]
-        [Range(typeof(decimal), "0.30", "3.00",
-            ParseLimitsInInvariantCulture = true,
-            ErrorMessage = "La estatura debe estar entre 0,30 y 3,00 m (por ejemplo 1,75).")]
-        [Display(Name = "Estatura (m)")]
+        // La estatura y la edad solo se registran en la evaluación inicial; aquí se toma la última registrada.
+        [BindNever]
+        [ValidateNever]
         public decimal? Estatura { get; set; }
 
-        [StringLength(1000,
-            ErrorMessage = "Las medidas no pueden superar los 1000 caracteres.")]
-        [Display(Name = "Medidas adicionales")]
+        // Ya no se captura como texto libre; se conserva para compatibilidad con evaluaciones anteriores.
+        [BindNever]
+        [ValidateNever]
         public string? Medidas { get; set; }
 
         [Display(Name = "Observaciones")]

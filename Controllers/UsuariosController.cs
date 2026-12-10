@@ -121,7 +121,7 @@ namespace KROTraining.Controllers
             var esEntrenador = await _context.Rols
                 .AnyAsync(r => r.RolId == rolId && r.Nombre == "ENTRENADOR");
 
-            return esEntrenador ? await EntrenadorHelper.ReasignarClientesAsync(_context) : 0;
+            return esEntrenador ? await EntrenadorHelper.AsignarClientesSinEntrenadorAsync(_context) : 0;
         }
 
         [HttpGet]
@@ -264,11 +264,11 @@ namespace KROTraining.Controllers
                     await _context.SaveChangesAsync();
                 }
 
-                // Si cambió el grupo de entrenadores (o hay un cliente nuevo), se reparten los clientes.
-                if (rolAnterior != rol.Nombre &&
-                    (rolAnterior is "ENTRENADOR" or "CLIENTE" || rol.Nombre is "ENTRENADOR" or "CLIENTE"))
+                // Un entrenador nuevo no cambia las asignaciones existentes. Solo se asignan los clientes
+                // sin entrenador activo: un cliente nuevo o los clientes de alguien que dejó de ser entrenador.
+                if (rolAnterior != rol.Nombre && (rolAnterior == "ENTRENADOR" || rol.Nombre == "CLIENTE"))
                 {
-                    clientesReasignados = await EntrenadorHelper.ReasignarClientesAsync(_context);
+                    clientesReasignados = await EntrenadorHelper.AsignarClientesSinEntrenadorAsync(_context);
                 }
             }
             catch (DbUpdateConcurrencyException)
@@ -301,218 +301,18 @@ namespace KROTraining.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Antes eran maquetas que mostraban "registrado correctamente" sin guardar nada.
+        // El alta real de personal está en Gestión de personal; el cambio de rol, en Usuarios.
         public IActionResult Crear()
         {
-            return View();
+            return RedirectToAction("Crear", "GestionPersonal");
         }
 
         public IActionResult Editar()
         {
-            return View();
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Roles()
-        {
-            if (!await EsAdministradorActivoAsync())
-            {
-                return Forbid();
-            }
-
-            var roles = await _context.Rols
-                .AsNoTracking()
-                .Include(r => r.Permisos)
-                .OrderBy(r => r.Nombre)
-                .ToListAsync();
-
-            return View(roles);
-        }
-
-        public IActionResult NuevoRol()
-        {
-            return View();
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> EditarRol(int id)
-        {
-            if (!await EsAdministradorActivoAsync())
-            {
-                return Forbid();
-            }
-
-            var rol = await _context.Rols
-                .AsNoTracking()
-                .Include(r => r.Permisos)
-                .SingleOrDefaultAsync(r => r.RolId == id);
-
-            if (rol == null)
-            {
-                return NotFound("El rol no fue encontrado.");
-            }
-
-            var permisosDisponibles = await _context.Permisos
-                .AsNoTracking()
-                .OrderBy(p => p.Nombre)
-                .Select(p => new PermisoOpcionViewModel
-                {
-                    PermisoId = p.PermisoId,
-                    Nombre = p.Nombre,
-                    Descripcion = p.Descripcion
-                })
-                .ToListAsync();
-
-            var model = new ConfigurarPermisosViewModel
-            {
-                RolId = rol.RolId,
-                NombreRol = rol.Nombre,
-                PermisosSeleccionados = rol.Permisos
-                    .Select(p => p.PermisoId)
-                    .ToList(),
-                PermisosDisponibles = permisosDisponibles
-            };
-
-            return View(model);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditarRol(
-            int id,
-            ConfigurarPermisosViewModel model)
-        {
-            if (!await EsAdministradorActivoAsync())
-            {
-                return Forbid();
-            }
-
-            if (id <= 0 || id != model.RolId)
-            {
-                return BadRequest("El identificador del rol no es válido.");
-            }
-
-            var rol = await _context.Rols
-                .Include(r => r.Permisos)
-                .SingleOrDefaultAsync(r => r.RolId == id);
-
-            if (rol == null)
-            {
-                return NotFound("El rol no fue encontrado.");
-            }
-
-            var catalogo = await _context.Permisos
-                .OrderBy(p => p.Nombre)
-                .ToListAsync();
-
-            model.NombreRol = rol.Nombre;
-
-            model.PermisosDisponibles = catalogo
-                .Select(p => new PermisoOpcionViewModel
-                {
-                    PermisoId = p.PermisoId,
-                    Nombre = p.Nombre,
-                    Descripcion = p.Descripcion
-                })
-                .ToList();
-
-            model.PermisosSeleccionados =
-                (model.PermisosSeleccionados ?? new List<int>())
-                .Distinct()
-                .ToList();
-
-            var seleccionados = model.PermisosSeleccionados.ToHashSet();
-            var idsDisponibles = catalogo
-                .Select(p => p.PermisoId)
-                .ToHashSet();
-
-            if (seleccionados.Any(idPermiso => !idsDisponibles.Contains(idPermiso)))
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Uno o más permisos seleccionados não existen. " +
-                    "Recargue la página y revise la selección.");
-            }
-
-            var nombresSeleccionados = catalogo
-                .Where(p => seleccionados.Contains(p.PermisoId))
-                .Select(p => p.Nombre)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var dependencias = new[]
-            {
-                (
-                    Accion: "COLABORADORES_EDITAR",
-                    Consulta: "COLABORADORES_VER"
-                ),
-                (
-                    Accion: "USUARIOS_ASIGNAR_ROL",
-                    Consulta: "USUARIOS_VER"
-                ),
-                (
-                    Accion: "ROLES_CONFIGURAR",
-                    Consulta: "ROLES_VER"
-                )
-            };
-
-            foreach (var dependencia in dependencias)
-            {
-                if (nombresSeleccionados.Contains(dependencia.Accion) &&
-                    !nombresSeleccionados.Contains(dependencia.Consulta))
-                {
-                    ModelState.AddModelError(
-                        string.Empty,
-                        $"Conflicto de permisos: para asignar " +
-                        $"{dependencia.Accion}, también debe seleccionar " +
-                        $"{dependencia.Consulta}.");
-                }
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
-            var permisosARetirar = rol.Permisos
-                .Where(p => !seleccionados.Contains(p.PermisoId))
-                .ToList();
-
-            foreach (var permiso in permisosARetirar)
-            {
-                rol.Permisos.Remove(permiso);
-            }
-
-            var idsAsignados = rol.Permisos
-                .Select(p => p.PermisoId)
-                .ToHashSet();
-
-            foreach (var permiso in catalogo)
-            {
-                if (seleccionados.Contains(permiso.PermisoId) &&
-                    !idsAsignados.Contains(permiso.PermisoId))
-                {
-                    rol.Permisos.Add(permiso);
-                }
-            }
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "No se pudo guardar la configuración. " +
-                    "Recargue la página e inténtelo nuevamente.");
-
-                return View(model);
-            }
-
-            TempData["MensajeExito"] =
-                $"Los permisos del rol {rol.Nombre} se guardaron correctamente.";
-
-            return RedirectToAction(nameof(Roles));
-        }
 
         private async Task CargarRolesAsync(int? seleccionado = null)
         {

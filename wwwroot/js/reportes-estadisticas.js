@@ -108,7 +108,7 @@
         if (!ultimoReporte) return;
         var ventana = window.open("", "_blank");
         if (!ventana) {
-            alert("El navegador bloqueó la ventana del reporte. Permita las ventanas emergentes e intente de nuevo.");
+            (window.KRO && KRO.avisar ? KRO.avisar : window.alert)("El navegador bloqueó la ventana del reporte. Permita las ventanas emergentes e intente de nuevo.");
             return;
         }
         ventana.document.open();

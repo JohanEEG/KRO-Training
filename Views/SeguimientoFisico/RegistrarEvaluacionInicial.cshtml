@@ -100,19 +100,22 @@
                 </div>
             </div>
 
-            <div class="kro-form-group" style="margin-top:20px;">
-                <label asp-for="Medidas" class="kro-form-label">
-                    Medidas adicionales
+            <div class="kro-form-group" style="margin-top:20px; max-width:260px;">
+                <label asp-for="Edad" class="kro-form-label">
+                    Edad (años) *
                 </label>
+                <input asp-for="Edad"
+                       type="number"
+                       class="kro-form-control"
+                       min="10"
+                       max="100"
+                       step="1"
+                       required />
+                <span asp-validation-for="Edad" style="color:#B42318;"></span>
+            </div>
 
-                <textarea asp-for="Medidas"
-                          class="kro-form-control"
-                          rows="3"
-                          maxlength="1000"
-                          placeholder="Ej. Cintura: 82 cm; brazo: 34 cm"></textarea>
-
-                <span asp-validation-for="Medidas"
-                      style="color:#B42318;"></span>
+            <div style="margin-top:20px;">
+                <partial name="_CamposMedidas" model="Model" />
             </div>
 
             <div class="kro-form-group" style="margin-top:20px;">
@@ -134,8 +137,8 @@
 
             <a asp-controller="SeguimientoFisico"
                asp-action="ProgresoFisico"
-               class="kro-btn kro-btn-outline">
-                Volver a seguimiento físico
+               class="kro-btn kro-btn-alert-outline">
+                Cancelar
             </a>
 
             @if (Model.ClientesDisponibles.Count > 0)

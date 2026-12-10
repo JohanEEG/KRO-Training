@@ -1,0 +1,60 @@
+@model KROTraining.Models.PaginacionViewModel
+@{
+    // Enlaces de página que conservan los filtros actuales de la URL (mismo diseño que la paginación de kro-ui.js).
+    string UrlPagina(int pagina)
+    {
+        var parametros = Context.Request.Query
+            .Where(q => !string.Equals(q.Key, "pagina", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(q => q.Value.Select(v => new KeyValuePair<string, string?>(q.Key, v)))
+            .Append(new KeyValuePair<string, string?>("pagina", pagina.ToString()));
+        return Context.Request.Path + Microsoft.AspNetCore.Http.QueryString.Create(parametros).ToUriComponent();
+    }
+
+    var numeros = new List<int?>();
+    for (int p = 1; p <= Model.TotalPaginas; p++)
+    {
+        if (p == 1 || p == Model.TotalPaginas || Math.Abs(p - Model.Pagina) <= 1) numeros.Add(p);
+        else if (numeros.Count > 0 && numeros[^1] != null) numeros.Add(null);
+    }
+}
+
+@if (Model.TotalPaginas > 1)
+{
+    <nav class="kro-paginacion" aria-label="Paginación">
+        @if (Model.Pagina > 1)
+        {
+            <a class="kro-page-btn" href="@UrlPagina(Model.Pagina - 1)" aria-label="Página anterior">‹ Anterior</a>
+        }
+        else
+        {
+            <button type="button" class="kro-page-btn" disabled aria-label="Página anterior">‹ Anterior</button>
+        }
+
+        @foreach (var n in numeros)
+        {
+            if (n == null)
+            {
+                <span class="kro-page-ellipsis">…</span>
+            }
+            else if (n == Model.Pagina)
+            {
+                <span class="kro-page-btn kro-page-btn-active" aria-current="page">@n</span>
+            }
+            else
+            {
+                <a class="kro-page-btn" href="@UrlPagina(n.Value)">@n</a>
+            }
+        }
+
+        @if (Model.Pagina < Model.TotalPaginas)
+        {
+            <a class="kro-page-btn" href="@UrlPagina(Model.Pagina + 1)" aria-label="Página siguiente">Siguiente ›</a>
+        }
+        else
+        {
+            <button type="button" class="kro-page-btn" disabled aria-label="Página siguiente">Siguiente ›</button>
+        }
+
+        <div class="kro-paginacion-info">Mostrando @Model.Desde–@Model.Hasta de @Model.TotalRegistros registros</div>
+    </nav>
+}

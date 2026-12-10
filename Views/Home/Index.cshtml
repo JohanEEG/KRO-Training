@@ -251,7 +251,7 @@
     </div>
 }
 
-@if (User.IsInRole("EMPLEADO"))
+@if (User.IsInRole("EMPLEADO") || User.IsInRole("ENTRENADOR"))
 {
     <p class="kro-section-label">Mis tareas</p>
 
@@ -368,7 +368,7 @@
             <small>Revisa y administra la lista de clientes.</small>
         </a>
 
-        <a asp-controller="Usuarios" asp-action="Crear" class="kro-quick-card">
+        <a asp-controller="GestionPersonal" asp-action="Crear" class="kro-quick-card">
             <div class="kro-quick-icon">👤</div>
             <strong>Registrar usuario</strong>
             <small>Crea cuentas para personal y administradores.</small>

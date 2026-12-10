@@ -49,7 +49,7 @@ namespace KROTraining.Controllers
                         .ThenInclude(u => u.Rol)
                         .Where(h => h.DiaSemana == diaHoy &&
                                     h.Usuario.Estado == "ACTIVO" &&
-                                    RolesPersonal.Contains(h.Usuario.Rol.Nombre) &&
+                                    RolesPersonal.Contains(h.Usuario.Rol.Nombre.ToUpper()) &&
                                     h.Turno != null &&
                                     h.Turno.Trim() != "" &&
                                     !h.Turno.ToLower().Contains("descanso"))
@@ -97,12 +97,14 @@ namespace KROTraining.Controllers
                         .FirstOrDefaultAsync();
                 }
 
-                if (User.IsInRole("EMPLEADO"))
+                // Tareas asignadas por el administrador: las pendientes (aunque la fecha ya pasó) y las de hoy en adelante.
+                if (User.IsInRole("EMPLEADO") || User.IsInRole("ENTRENADOR"))
                 {
                     vm.TareasProximas = await _context.HorarioTareas
                         .AsNoTracking()
-                        .Where(t => t.UsuarioId == usuarioId && t.Fecha >= hoy)
-                        .OrderBy(t => t.Fecha)
+                        .Where(t => t.UsuarioId == usuarioId && (t.Fecha >= hoy || t.Estado != "REALIZADA"))
+                        .OrderBy(t => t.Estado == "REALIZADA" ? 1 : 0)
+                        .ThenBy(t => t.Fecha)
                         .ToListAsync();
                 }
             }

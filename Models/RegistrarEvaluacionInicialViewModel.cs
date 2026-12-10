@@ -5,8 +5,14 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace KROTraining.Models
 {
-    public class RegistrarEvaluacionInicialViewModel
+    public class RegistrarEvaluacionInicialViewModel : MedidasDetalleViewModel
     {
+        // Solo en la evaluación inicial (estatura y edad se registran una vez).
+        [Required(ErrorMessage = "Ingrese la edad del cliente.")]
+        [Range(10, 100, ErrorMessage = "La edad debe estar entre 10 y 100 años.")]
+        [Display(Name = "Edad (años)")]
+        public int? Edad { get; set; }
+
         [Required(ErrorMessage = "Seleccione un cliente.")]
         [Range(1, int.MaxValue,
             ErrorMessage = "Seleccione un cliente válido.")]

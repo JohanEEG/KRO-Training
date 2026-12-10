@@ -12,11 +12,16 @@ public class AlertasDesercionController : Controller
 {
     private readonly KroTrainingContext _context;
     private readonly IAuditoriaService _auditoriaService;
+    private readonly IConfiguracionGeneralService _configuracionService;
 
-    public AlertasDesercionController(KroTrainingContext context, IAuditoriaService auditoriaService)
+    public AlertasDesercionController(
+        KroTrainingContext context,
+        IAuditoriaService auditoriaService,
+        IConfiguracionGeneralService configuracionService)
     {
         _context = context;
         _auditoriaService = auditoriaService;
+        _configuracionService = configuracionService;
     }
 
     [HttpGet]
@@ -52,6 +57,7 @@ public class AlertasDesercionController : Controller
             ClienteId = clienteId,
             FechaInicio = fechaInicio,
             FechaFin = fechaFin,
+            Configuracion = await _configuracionService.ObtenerAsync(cancellationToken),
             Alertas = await query
                 .OrderByDescending(a => a.FechaGeneracion)
                 .Select(a => new AlertaDesercionFilaViewModel
@@ -75,6 +81,50 @@ public class AlertasDesercionController : Controller
             .ToListAsync(cancellationToken);
 
         return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActualizarConfiguracion(ConfiguracionGeneralViewModel model, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var administradorId))
+        {
+            return Forbid();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["MensajeError"] = string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage));
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            var guardada = await _configuracionService.GuardarAsync(model, administradorId, cancellationToken);
+            if (guardada)
+            {
+                await _auditoriaService.RegistrarAsync(
+                    administradorId,
+                    "MODIFICAR_PARAMETROS_RIESGO",
+                    "Alertas de deserción",
+                    $"Días de inactividad: {model.DiasInactividadRiesgo}; umbral de riesgo alto: {model.UmbralRiesgoAlto}; alertas activas: {model.AlertasDesercionActivas}.",
+                    "EXITOSA",
+                    cancellationToken);
+                TempData["MensajeExito"] = "Los parámetros de riesgo se guardaron correctamente.";
+            }
+            else
+            {
+                TempData["MensajeInfo"] = "No hay cambios pendientes en los parámetros de riesgo.";
+            }
+        }
+        catch (DbUpdateException)
+        {
+            TempData["MensajeError"] = "No se pudieron guardar los parámetros de riesgo. Intente nuevamente.";
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]

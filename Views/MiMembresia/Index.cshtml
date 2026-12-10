@@ -2,7 +2,6 @@
 
 @{
     ViewData["Title"] = "Mi membresía";
-    var notificaciones = ViewBag.Notificaciones as List<KROTraining.Models.Notificacion> ?? new List<KROTraining.Models.Notificacion>();
 }
 
 <style>
@@ -87,31 +86,6 @@
             <p style="margin-top:20px; color:#6B7280;">
                 Podrá adquirir una nueva membresía cuando esta venza (@Model.FechaFin?.ToString("dd/MM/yyyy")).
             </p>
-        }
-    }
-</div>
-
-<div class="kro-card">
-    <div class="kro-card-title">Notificaciones</div>
-
-    @if (!notificaciones.Any())
-    {
-        <p>No tienes notificaciones pendientes.</p>
-    }
-    else
-    {
-        @foreach (var n in notificaciones)
-        {
-            <div class="m-dato" style="@(n.Tipo == "EVENTO_CANCELADO" ? "background:#f8d7da; color:#842029; padding:12px; border-radius:6px; margin-bottom:8px;" : "")">
-                <span>
-                    @if (n.Tipo == "EVENTO_CANCELADO")
-                    {
-                        <strong style="display:block; margin-bottom:4px;">Evento cancelado</strong>
-                    }
-                    @n.Mensaje
-                </span>
-                <small>@n.Fecha.ToString("dd/MM/yyyy HH:mm")</small>
-            </div>
         }
     }
 </div>

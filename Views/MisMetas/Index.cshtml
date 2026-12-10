@@ -68,7 +68,7 @@ else
         <div class="kro-card-title">Avance de mis metas</div>
 
         <div class="kro-table-container">
-            <table class="kro-table">
+            <table data-paginar class="kro-table">
                 <thead>
                     <tr>
                         <th scope="col">Meta</th>
@@ -146,7 +146,7 @@ else
                                 {
                                     <form asp-controller="MisMetas" asp-action="Cancelar" asp-route-id="@m.MetaId"
                                           method="post"
-                                          onsubmit="return confirm('¿Desea cancelar esta meta?');">
+                                          data-confirmar="¿Desea cancelar esta meta?">
                                         <button type="submit" class="kro-btn kro-btn-small kro-btn-outline">Cancelar</button>
                                     </form>
                                 }

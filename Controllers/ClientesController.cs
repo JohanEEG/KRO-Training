@@ -85,7 +85,7 @@ namespace KROTraining.Controllers
 
         // GET: Clientes/MisClientes (HU-79: Visualizar lista de clientes asignados al entrenador autenticado)
         [Authorize(Roles = "ENTRENADOR,Entrenador")]
-        public async Task<IActionResult> MisClientes(string buscar, int pagina = 1)
+        public async Task<IActionResult> MisClientes(string buscar, string filtroEstado = "TODOS", int pagina = 1)
         {
             int registrosPorPagina = 10;
 
@@ -108,6 +108,21 @@ namespace KROTraining.Controllers
                                       || (c.BadgeNumero != null && c.BadgeNumero.Contains(buscar)));
             }
 
+            // Mismo filtro de estado que el administrador.
+            if (!string.IsNullOrEmpty(filtroEstado) && !filtroEstado.Equals("TODOS", StringComparison.OrdinalIgnoreCase))
+            {
+                if (filtroEstado.Equals("ACTIVO", StringComparison.OrdinalIgnoreCase) || filtroEstado.Equals("Activo", StringComparison.OrdinalIgnoreCase))
+                {
+                    query = query.Where(c => c.Usuario != null &&
+                        (c.Usuario.Estado == "ACTIVO" || c.Usuario.Estado == "Activo" || c.Usuario.Estado == "1" || string.IsNullOrEmpty(c.Usuario.Estado)));
+                }
+                else if (filtroEstado.Equals("INACTIVO", StringComparison.OrdinalIgnoreCase) || filtroEstado.Equals("Inactivo", StringComparison.OrdinalIgnoreCase))
+                {
+                    query = query.Where(c => c.Usuario != null &&
+                        (c.Usuario.Estado == "INACTIVO" || c.Usuario.Estado == "Inactivo" || c.Usuario.Estado == "0"));
+                }
+            }
+
             int totalRegistros = await query.CountAsync();
             int totalPaginas = (int)Math.Ceiling((double)totalRegistros / registrosPorPagina);
 
@@ -119,6 +134,7 @@ namespace KROTraining.Controllers
 
             ViewBag.TotalPaginas = totalPaginas > 0 ? totalPaginas : 1;
             ViewBag.PaginaActual = pagina;
+            ViewBag.FiltroEstado = filtroEstado;
             ViewBag.Buscar = buscar;
 
             return View("Index", clientes);
@@ -135,6 +151,16 @@ namespace KROTraining.Controllers
                 .FirstOrDefaultAsync(m => m.UsuarioId == id);
 
             if (cliente == null) return NotFound();
+
+            if (EsClienteAjenoAlEntrenador(cliente)) return Forbid();
+
+            // Metas del cliente (solo lectura para el entrenador y el administrador).
+            ViewBag.Metas = await _context.Meta
+                .AsNoTracking()
+                .Where(m => m.ClienteId == cliente.UsuarioId)
+                .OrderByDescending(m => m.FechaInicio)
+                .ThenByDescending(m => m.MetaId)
+                .ToListAsync();
 
             return View(cliente);
         }
@@ -315,10 +341,17 @@ namespace KROTraining.Controllers
                 .FirstOrDefaultAsync(m => m.UsuarioId == id);
 
             if (cliente == null) return NotFound();
+            if (EsClienteAjenoAlEntrenador(cliente)) return Forbid();
 
             await CargarEntrenadoresAsync();
             return View(cliente);
         }
+
+        // Un entrenador solo puede ver o editar a sus clientes asignados.
+        private bool EsClienteAjenoAlEntrenador(Cliente cliente) =>
+            User.IsInRole("ENTRENADOR") &&
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var entrenadorId) &&
+            cliente.EntrenadorId != entrenadorId;
 
         // POST: Clientes/Editar/5
         [HttpPost]
@@ -332,14 +365,18 @@ namespace KROTraining.Controllers
 
             // antes devolvía View(null) y la vista fallaba con un id inexistente.
             if (cliente == null) return NotFound();
+            if (EsClienteAjenoAlEntrenador(cliente)) return Forbid();
 
             await ValidarDatosClienteAsync(Nombre, Cedula, BadgeNumero, Telefono, Correo, UsuarioId);
 
-            // Entrenador asignado (vacío = sin asignar).
-            if (EntrenadorId.HasValue && !await EntrenadorHelper.EsEntrenadorActivoAsync(_context, EntrenadorId.Value))
-                ModelState.AddModelError("EntrenadorId", "Seleccione un entrenador activo.");
-            else
-                cliente.EntrenadorId = EntrenadorId;
+            // Entrenador asignado (vacío = sin asignar). Solo el administrador puede cambiarlo.
+            if (User.IsInRole("ADMINISTRADOR"))
+            {
+                if (EntrenadorId.HasValue && !await EntrenadorHelper.EsEntrenadorActivoAsync(_context, EntrenadorId.Value))
+                    ModelState.AddModelError("EntrenadorId", "Seleccione un entrenador activo.");
+                else
+                    cliente.EntrenadorId = EntrenadorId;
+            }
 
             // Se aplican los valores (también para volver a mostrarlos si hay errores).
             cliente.Usuario.Nombre = Nombre?.Trim() ?? "";

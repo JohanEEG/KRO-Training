@@ -5,7 +5,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using KROTraining.Models;
 using System.Net;
-using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.DataProtection;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using KROTraining.Services;
@@ -17,15 +19,71 @@ namespace KROTraining.Controllers
         private readonly KroTrainingContext _context;
         private readonly IPasswordHasher<Usuario> _passwordHasher;
         private readonly IAuditoriaService _auditoriaService;
+        private readonly ILogger<CuentaController> _logger;
+        private readonly ICorreoService _correo;
+        private readonly IDataProtectionProvider _dataProtection;
+
+        // El enlace de restablecimiento vence a la hora y deja de servir en cuanto cambia la contraseña.
+        private const string PropositoRestablecer = "KROTraining.Cuenta.RestablecerPassword.v1";
+        private static readonly TimeSpan VigenciaEnlaceRestablecer = TimeSpan.FromHours(1);
 
         public CuentaController(
             KroTrainingContext context,
             IPasswordHasher<Usuario> passwordHasher,
-            IAuditoriaService auditoriaService)
+            IAuditoriaService auditoriaService,
+            ILogger<CuentaController> logger,
+            ICorreoService correo,
+            IDataProtectionProvider dataProtection)
         {
             _context = context;
             _passwordHasher = passwordHasher;
             _auditoriaService = auditoriaService;
+            _logger = logger;
+            _correo = correo;
+            _dataProtection = dataProtection;
+        }
+
+        private ITimeLimitedDataProtector ProtectorRestablecer() =>
+            _dataProtection.CreateProtector(PropositoRestablecer).ToTimeLimitedDataProtector();
+
+        // Sello de la contraseña actual: si la contraseña cambia, los enlaces anteriores quedan inválidos.
+        private static string SelloContrasena(Usuario usuario) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(usuario.ContrasenaHash ?? string.Empty)));
+
+        private string CrearTokenRestablecer(Usuario usuario) =>
+            ProtectorRestablecer().Protect($"{usuario.UsuarioId}|{SelloContrasena(usuario)}", VigenciaEnlaceRestablecer);
+
+        private async Task<Usuario?> ValidarTokenRestablecerAsync(string? token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) return null;
+
+            string datos;
+            try
+            {
+                datos = ProtectorRestablecer().Unprotect(token);
+            }
+            catch (CryptographicException)
+            {
+                // Token alterado, de otra instalación o vencido.
+                return null;
+            }
+
+            var partes = datos.Split('|');
+            if (partes.Length != 2 || !int.TryParse(partes[0], out var usuarioId)) return null;
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.UsuarioId == usuarioId);
+            if (usuario == null || !string.Equals(SelloContrasena(usuario), partes[1], StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return usuario;
+        }
+
+        private IActionResult EnlaceRestablecerInvalido()
+        {
+            ViewBag.Error = "El enlace para restablecer la contraseña no es válido, ya venció o ya fue usado. Solicite uno nuevo.";
+            return View(nameof(RecuperarPassword));
         }
 
         private bool VerificarContrasena(
@@ -181,26 +239,6 @@ namespace KROTraining.Controllers
                 "Cuenta",
                 "El usuario inició sesión correctamente.",
                 "EXITOSA");
-
-            // HU-29: aviso de membresía vencida / por vencer al iniciar sesión
-            if (usuario.Rol?.Nombre == "CLIENTE")
-            {
-                try
-                {
-                    var estadoMembresia = await MembresiaHelper.ObtenerEstadoAsync(_context, usuario.UsuarioId);
-
-                    if (estadoMembresia.Estado == "VENCIDA" || estadoMembresia.Estado == "POR_VENCER")
-                    {
-                        await MembresiaHelper.RegistrarNotificacionAsync(_context, usuario.UsuarioId, estadoMembresia);
-                        TempData["AvisoMembresia"] = estadoMembresia.Estado;
-                        TempData["AvisoMensaje"] = estadoMembresia.Mensaje;
-                    }
-                }
-                catch
-                {
-                    TempData["ErrorNotificacion"] = "No se pudo generar la notificación de membresía.";
-                }
-            }
 
             // Todos los roles entran primero al dashboard.
             return RedirectToAction("Index", "Home");
@@ -476,106 +514,73 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RecuperarPassword(string correo)
         {
+            correo = (correo ?? string.Empty).Trim();
+
             if (string.IsNullOrEmpty(correo))
             {
-                TempData["Error"] = "Por favor, ingrese su correo electrónico.";
+                ViewBag.Error = "Por favor, ingrese su correo electrónico.";
                 return View();
             }
 
             var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Correo == correo);
 
-            if (usuario != null)
+            // Respuesta clara: si el correo no está registrado no se envía nada y se indica al usuario.
+            if (usuario == null)
+            {
+                ViewBag.Error = "No existe una cuenta registrada con ese correo electrónico.";
+                return View();
+            }
+
+            // Cuentas con correo de prueba (p. ej. cliente@kro.com): no hay bandeja real a la que enviar el enlace,
+            // y mostrarlo en pantalla permitiría que cualquiera tome la cuenta.
+            if (!_correo.EsCorreoReal(usuario.Correo))
+            {
+                ViewBag.Error = $"La cuenta {correo} usa un correo de prueba (no es un correo real), por lo que no se puede enviar el enlace de recuperación. Para probar esta función use una cuenta con un correo real.";
+                return View();
+            }
+
             {
                 try
                 {
-                    var smtpClient = new SmtpClient("smtp.gmail.com")
-                    {
-                        Port = 587,
-                        Credentials = new NetworkCredential("krotraining.notificaciones@gmail.com", "pcjuxxpbntmdxmjn"),
-                        EnableSsl = true,
-                        UseDefaultCredentials = false
-                    };
+                    string urlRestablecer = Url.Action(
+                        nameof(RestablecerPassword),
+                        "Cuenta",
+                        new { token = CrearTokenRestablecer(usuario) },
+                        Request.Scheme)!;
+                    string contenido =
+                        $"<p>Estimado/a <strong>{WebUtility.HtmlEncode(usuario.Nombre)}</strong>,</p>" +
+                        "<p>Hemos recibido una solicitud para cambiar la contraseña asociada a su cuenta en <strong>KRÒ Training</strong>.</p>" +
+                        "<p>Para establecer una nueva contraseña de acceso de forma segura, haga clic en el siguiente botón:</p>" +
+                        $"<div style='text-align:center; margin:30px 0;'><a href='{urlRestablecer}' style='background-color:#e63946; color:#ffffff; padding:12px 30px; border-radius:4px; text-decoration:none; font-weight:600; display:inline-block;'>Cambiar mi contraseña</a></div>" +
+                        "<p style='font-size:13px; color:#666;'>Si usted no solicitó este cambio, puede ignorar este mensaje de forma segura; su cuenta permanece protegida.</p>";
 
-                    string urlRestablecer = $"https://{HttpContext.Request.Host}/Cuenta/RestablecerPassword?correo={WebUtility.UrlEncode(correo)}";
-
-                    string cuerpoHtml = $@"
-                    <!DOCTYPE html>
-                    <html lang='es'>
-                    <head>
-                        <meta charset='utf-8'>
-                        <style>
-                            body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 0; }}
-                            .email-wrapper {{ width: 100%; background-color: #f4f6f9; padding: 40px 0; }}
-                            .email-content {{ max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }}
-                            .email-header {{ background-color: #111111; color: #ffffff; text-align: center; padding: 30px; }}
-                            .email-header h1 {{ margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px; }}
-                            .email-header h1 span {{ color: #e63946; }}
-                            .email-header p {{ margin: 5px 0 0; font-size: 12px; color: #aaaaaa; letter-spacing: 2px; }}
-                            .email-body {{ padding: 40px 30px; color: #333333; line-height: 1.6; }}
-                            .email-body h2 {{ color: #111111; font-size: 20px; margin-top: 0; }}
-                            .btn-container {{ text-align: center; margin: 30px 0; }}
-                            .btn {{ background-color: #e63946; color: #ffffff !important; padding: 12px 30px; border-radius: 4px; text-decoration: none; font-weight: 600; display: inline-block; font-size: 14px; }}
-                            .email-footer {{ background-color: #f8f9fa; text-align: center; padding: 20px; font-size: 12px; color: #888888; border-top: 1px solid #eeeeee; }}
-                        </style>
-                    </head>
-                    <body>
-                        <div class='email-wrapper'>
-                            <div class='email-content'>
-                                <div class='email-header'>
-                                    <h1>KR<span>Ò</span></h1>
-                                    <p>TRAINING</p>
-                                </div>
-                                <div class='email-body'>
-                                    <h2>Restablecimiento de contraseña</h2>
-                                    <p>Estimado/a <strong>{usuario.Nombre}</strong>,</p>
-                                    <p>Hemos recibido una solicitud para cambiar la contraseña asociada a su cuenta en <strong>KRÒ Training</strong>.</p>
-                                    <p>Para establecer una nueva contraseña de acceso de forma segura, haga clic en el siguiente botón:</p>
-                                    <div class='btn-container'>
-                                        <a href='{urlRestablecer}' class='btn'>Cambiar mi contraseña</a>
-                                    </div>
-                                    <p style='font-size: 13px; color: #666;'>Si usted no solicitó este cambio, puede ignorar este mensaje de forma segura; su cuenta permanece protegida.</p>
-                                </div>
-                                <div class='email-footer'>
-                                    <p>&copy; 2026 KRÒ Training. Todos los derechos reservados.</p>
-                                    <p>Este es un correo automático, por favor no responda a este mensaje.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </body>
-                    </html>";
-
-                    var mensaje = new MailMessage
-                    {
-                        From = new MailAddress("krotraining.notificaciones@gmail.com", "KRÒ Training - Soporte"),
-                        Subject = "Restablecimiento de contraseña - KRÒ Training",
-                        Body = cuerpoHtml,
-                        IsBodyHtml = true,
-                    };
-
-                    mensaje.To.Add(correo);
-                    await smtpClient.SendMailAsync(mensaje);
+                    await _correo.EnviarAsync(
+                        correo,
+                        "Restablecimiento de contraseña - KRÒ Training",
+                        CorreoService.Plantilla("Restablecimiento de contraseña", contenido));
                 }
                 catch (Exception ex)
                 {
-                    TempData["Error"] = $"Error al enviar el correo: {ex.Message}";
+                    _logger.LogError(ex, "No se pudo enviar el correo de restablecimiento al usuario {UsuarioId}.", usuario.UsuarioId);
+                    ViewBag.Error = "No pudimos enviar el correo en este momento. Intente nuevamente en unos minutos.";
                     return View();
                 }
             }
 
-            TempData["Mensaje"] = "Si el correo está registrado, se han enviado las instrucciones a su bandeja de entrada.";
-            return RedirectToAction(nameof(Login));
+            ViewBag.Exito = $"Enviamos las instrucciones para restablecer la contraseña a {correo}. Revise su bandeja de entrada y la carpeta de spam.";
+            return View();
         }
 
         [HttpGet]
-        public IActionResult RestablecerPassword(string correo)
+        public async Task<IActionResult> RestablecerPassword(string? token)
         {
-            if (string.IsNullOrEmpty(correo))
+            var usuario = await ValidarTokenRestablecerAsync(token);
+            if (usuario == null)
             {
-                TempData["Error"] = "El enlace de recuperación no es válido.";
-                return RedirectToAction("Login");
+                return EnlaceRestablecerInvalido();
             }
 
-            var model = new RestablecerPasswordViewModel { Correo = correo };
+            var model = new RestablecerPasswordViewModel { Token = token!, Correo = usuario.Correo };
             return View(model);
         }
 
@@ -583,22 +588,30 @@ namespace KROTraining.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RestablecerPassword(RestablecerPasswordViewModel model)
         {
-            if (string.IsNullOrEmpty(model.Correo) || string.IsNullOrEmpty(model.NuevaContrasena) || string.IsNullOrEmpty(model.ConfirmarContrasena))
+            // El usuario se obtiene SOLO del token firmado; el correo del formulario no se usa.
+            var usuario = await ValidarTokenRestablecerAsync(model.Token);
+            if (usuario == null)
+            {
+                return EnlaceRestablecerInvalido();
+            }
+
+            model.Correo = usuario.Correo;
+
+            if (string.IsNullOrEmpty(model.NuevaContrasena) || string.IsNullOrEmpty(model.ConfirmarContrasena))
             {
                 TempData["Error"] = "Todos los campos son obligatorios.";
+                return View(model);
+            }
+
+            if (model.NuevaContrasena.Length < 6)
+            {
+                TempData["Error"] = "La contraseña debe tener al menos 6 caracteres.";
                 return View(model);
             }
 
             if (model.NuevaContrasena != model.ConfirmarContrasena)
             {
                 TempData["Error"] = "Las contraseñas no coinciden.";
-                return View(model);
-            }
-
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Correo == model.Correo);
-            if (usuario == null)
-            {
-                TempData["Error"] = "No se encontró una cuenta asociada a este correo.";
                 return View(model);
             }
 

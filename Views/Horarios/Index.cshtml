@@ -52,7 +52,7 @@ else
     <form asp-action="Guardar" method="post" class="kro-card horario-card">
 
         <div class="kro-table-container horario-scroll">
-            <table class="kro-table horario-tabla">
+            <table data-paginar class="kro-table horario-tabla">
                 <thead>
                     <tr>
                         <th scope="col" class="horario-col-persona">Persona</th>
@@ -135,7 +135,10 @@ else
     }
 
     .horario-tabla thead .horario-col-persona {
-        background: #f3f4f6;
+        /* Antes era gris claro con texto blanco: el encabezado Persona no se leía. */
+        background: var(--kro-black);
+        color: #FFFFFF;
+        z-index: 2;
     }
 
     .horario-celda {

@@ -29,27 +29,59 @@ public static class MedidaCorporalHelper
     // Usado por las evaluaciones del entrenador: si el cliente ya tiene la medida de hoy,
     // se actualizan su peso y estatura; si no, se crea. No llama a SaveChanges.
     // Devuelve true si actualizó una medida existente.
-    public static async Task<bool> GuardarPesoYEstaturaDelDiaAsync(
-        KroTrainingContext context, int clienteId, decimal peso, decimal estatura, DateTime fecha)
+    // Guarda las medidas de la evaluación del entrenador en el historial del cliente.
+    // Si ya existe la medida de hoy, se actualiza; si no, se crea. Calcula el IMC.
+    // No llama a SaveChanges. Devuelve true si actualizó una medida existente.
+    public static async Task<bool> GuardarMedidasDelDiaAsync(
+        KroTrainingContext context,
+        int clienteId,
+        DateTime fecha,
+        decimal peso,
+        decimal estatura,
+        MedidasDetalleViewModel detalle,
+        int? edad = null)
     {
-        var medidaHoy = await ObtenerMedidaDeHoyAsync(context, clienteId, seguimiento: true);
+        var medida = await ObtenerMedidaDeHoyAsync(context, clienteId, seguimiento: true);
+        var actualizada = medida != null;
 
-        if (medidaHoy != null)
-        {
-            medidaHoy.Peso = peso;
-            medidaHoy.Estatura = estatura;
-            return true;
-        }
+        medida ??= new MedidaCorporal { ClienteId = clienteId, Fecha = fecha };
 
-        context.MedidasCorporales.Add(new MedidaCorporal
-        {
-            ClienteId = clienteId,
-            Fecha = fecha,
-            Peso = peso,
-            Estatura = estatura
-        });
+        medida.Peso = peso;
+        medida.Estatura = estatura;
+        medida.Imc = Math.Round(peso / (estatura * estatura), 2);
+        if (edad.HasValue) medida.Edad = edad;
 
-        return false;
+        medida.Cintura = detalle.Cintura;
+        medida.Cadera = detalle.Cadera;
+        medida.Pecho = detalle.Pecho;
+        medida.Abdomen = detalle.Abdomen;
+        medida.BrazoIzquierdo = detalle.BrazoIzquierdo;
+        medida.BrazoDerecho = detalle.BrazoDerecho;
+        medida.PiernaDerecha = detalle.PiernaDerecha;
+        medida.PiernaIzquierda = detalle.PiernaIzquierda;
+        medida.PantorrillaIzquierda = detalle.PantorrillaIzquierda;
+        medida.PantorrillaDerecha = detalle.PantorrillaDerecha;
+        medida.GrasaCorporalPorcentaje = detalle.GrasaCorporalPorcentaje;
+        medida.MasaMuscularPorcentaje = detalle.MasaMuscularPorcentaje;
+        medida.GrasaVisceralPorcentaje = detalle.GrasaVisceralPorcentaje;
+        medida.EdadMetabolica = detalle.EdadMetabolica;
+
+        if (!actualizada)
+            context.MedidasCorporales.Add(medida);
+
+        return actualizada;
+    }
+
+    // Última estatura registrada del cliente (la estatura solo se pide en la evaluación inicial).
+    public static async Task<decimal?> ObtenerUltimaEstaturaAsync(KroTrainingContext context, int clienteId)
+    {
+        return await context.MedidasCorporales
+            .AsNoTracking()
+            .Where(m => m.ClienteId == clienteId)
+            .OrderByDescending(m => m.Fecha)
+            .ThenByDescending(m => m.MedidaId)
+            .Select(m => (decimal?)m.Estatura)
+            .FirstOrDefaultAsync();
     }
 }
 
@@ -154,6 +186,47 @@ public static class EntrenadorHelper
                 movidos++;
             }
             porEntrenador[destino].Add(c);
+        }
+
+        if (movidos > 0)
+            await context.SaveChangesAsync();
+
+        return movidos;
+    }
+
+    // Asigna SOLO a los clientes activos que no tienen entrenador activo (sin entrenador o con uno dado de baja)
+    // al entrenador activo con menos clientes. No mueve a los clientes que ya tienen entrenador activo.
+    // Úsese al dar de baja un entrenador o al crear clientes; nunca al agregar un entrenador nuevo.
+    public static async Task<int> AsignarClientesSinEntrenadorAsync(KroTrainingContext context)
+    {
+        var entrenadores = await context.Entrenadors
+            .AsNoTracking()
+            .Where(e => e.Usuario.Estado == "ACTIVO" && e.Usuario.Rol.Nombre == "ENTRENADOR")
+            .Select(e => e.UsuarioId)
+            .ToListAsync();
+
+        if (entrenadores.Count == 0)
+            return 0;
+
+        var clientes = await context.Clientes
+            .Where(c => c.Usuario.Estado == "ACTIVO" && c.Usuario.Rol.Nombre == "CLIENTE")
+            .OrderBy(c => c.UsuarioId)
+            .ToListAsync();
+
+        var carga = entrenadores.ToDictionary(id => id, _ => 0);
+        foreach (var c in clientes)
+        {
+            if (c.EntrenadorId.HasValue && carga.ContainsKey(c.EntrenadorId.Value))
+                carga[c.EntrenadorId.Value]++;
+        }
+
+        int movidos = 0;
+        foreach (var c in clientes.Where(c => !c.EntrenadorId.HasValue || !carga.ContainsKey(c.EntrenadorId.Value)))
+        {
+            var destino = carga.OrderBy(p => p.Value).ThenBy(p => p.Key).First().Key;
+            c.EntrenadorId = destino;
+            carga[destino]++;
+            movidos++;
         }
 
         if (movidos > 0)

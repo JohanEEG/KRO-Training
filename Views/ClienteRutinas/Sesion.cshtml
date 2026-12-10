@@ -1,8 +1,8 @@
-﻿
-@model KROTraining.ViewModels.ClienteSesionViewModel
+﻿@model KROTraining.ViewModels.ClienteSesionViewModel
 
 @{
     ViewData["Title"] = "Mi sesión";
+    ViewData["VolverUrl"] = "/ClienteRutinas/Index";
     var porcentaje = Model.TotalEjercicios == 0
         ? 0
         : (int)Math.Round(
@@ -10,36 +10,36 @@
     var finalizada = Model.Estado == "FINALIZADA";
 }
 
-<div class="kro-page-title">@Model.NombreRutina</div>
+<h1 class="kro-page-title">@Model.NombreRutina</h1>
 <p class="kro-page-subtitle">
     Sesión del @Model.Fecha.ToString("dd/MM/yyyy HH:mm")
 </p>
 
-@if (TempData["Mensaje"] != null)
+@if (TempData["Mensaje"] is string mensaje)
 {
-    <div class="alert alert-info">@TempData["Mensaje"]</div>
+    <div role="status" class="ses-aviso">@mensaje</div>
 }
 
-<div class="kro-card mb-3">
-    <p>
-        <strong>Estado:</strong>
-        @(finalizada ? "Finalizada" : "En progreso")
-    </p>
-    <p>
-        <strong>Progreso:</strong>
-        @Model.EjerciciosCompletados de @Model.TotalEjercicios ejercicios
-        (@porcentaje%)
-    </p>
-    <div class="progress" role="progressbar"
-         aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100">
-        <div class="progress-bar" style="width: @porcentaje%">
-            @porcentaje%
+<div class="kro-card">
+    <div class="ses-resumen">
+        <div>
+            <span class="kro-badge @(finalizada ? "kro-badge-gray" : "kro-badge-green")">
+                @(finalizada ? "Finalizada" : "En progreso")
+            </span>
+            <p class="ses-progreso-texto">
+                <strong>@Model.EjerciciosCompletados de @Model.TotalEjercicios</strong> ejercicios completados
+            </p>
         </div>
+        <div class="ses-porcentaje">@porcentaje%</div>
+    </div>
+    <div class="ses-barra" role="progressbar" aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100"
+         aria-label="Progreso de la sesión">
+        <div class="ses-barra-relleno" style="width:@porcentaje%"></div>
     </div>
 </div>
 
 <div class="kro-card">
-    <h4>Ejercicios de la sesión</h4>
+    <div class="kro-card-title">Ejercicios de la sesión</div>
 
     @if (Model.Ejercicios.Count == 0)
     {
@@ -47,73 +47,187 @@
     }
     else
     {
-        @foreach (var ejercicio in Model.Ejercicios)
+        <ul class="ses-lista">
+            @foreach (var ejercicio in Model.Ejercicios)
+            {
+                <li class="ses-item @(ejercicio.Completado ? "ses-hecho" : "")">
+                    <div class="ses-check" aria-hidden="true">@(ejercicio.Completado ? "✓" : "")</div>
+                    <div class="ses-info">
+                        <strong>@ejercicio.Nombre</strong>
+                        <span class="ses-detalle">
+                            @(ejercicio.GrupoMuscular ?? "Sin grupo muscular")
+                            · @(ejercicio.SeriesAsignadas?.ToString() ?? "—") series
+                            × @(ejercicio.RepeticionesAsignadas?.ToString() ?? "—") reps
+                            · descanso @(ejercicio.DescansoSegundosAsignado?.ToString() ?? "—") s
+                        </span>
+                    </div>
+                    <div class="ses-accion">
+                        @if (finalizada)
+                        {
+                            <span class="kro-badge @(ejercicio.Completado ? "kro-badge-green" : "kro-badge-gray")">
+                                @(ejercicio.Completado ? "Completado" : "No completado")
+                            </span>
+                        }
+                        else
+                        {
+                            <form asp-action="CambiarEjercicio" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="sesionId" value="@Model.SesionId" />
+                                <input type="hidden" name="ejercicioId" value="@ejercicio.EjercicioId" />
+                                @* con un bool, Razor escribía value="value" (o quitaba el atributo)
+                                   y el servidor siempre recibía false. Se envía como texto. *@
+                                <input type="hidden" name="completado"
+                                       value="@((!ejercicio.Completado) ? "true" : "false")" />
+
+                                <button type="submit"
+                                        class="kro-btn kro-btn-small @(ejercicio.Completado ? "kro-btn-outline" : "kro-btn-primary")">
+                                    @(ejercicio.Completado ? "Desmarcar" : "Marcar como completado")
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="ses-pie">
+        @if (!finalizada)
         {
-            <div class="border rounded p-3 mb-3">
-                <h5>@ejercicio.Nombre</h5>
-                <p class="mb-1">
-                    <strong>Grupo muscular:</strong>
-                    @(ejercicio.GrupoMuscular ?? "No especificado")
-                </p>
-                <p class="mb-2">
-                    <strong>Series:</strong> @(ejercicio.SeriesAsignadas?.ToString() ?? "—")
-                    &nbsp; | &nbsp;
-                    <strong>Repeticiones:</strong> @(ejercicio.RepeticionesAsignadas?.ToString() ?? "—")
-                    &nbsp; | &nbsp;
-                    <strong>Descanso:</strong>
-                    @(ejercicio.DescansoSegundosAsignado?.ToString() ?? "—") s
-                </p>
+            <form asp-action="FinalizarSesion" method="post"
+                  data-confirmar="¿Desea finalizar esta sesión? Ya no podrá modificar sus ejercicios."
+                  data-confirmar-titulo="Finalizar sesión"
+                  data-confirmar-aceptar="Sí, finalizar">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.SesionId" />
+                <button type="submit" class="kro-btn kro-btn-primary">Finalizar sesión</button>
+            </form>
+        }
+        else
+        {
+            <p class="ses-finalizada">La sesión fue finalizada y quedó registrada en su historial.</p>
+            <a asp-action="Detalle" asp-route-id="@Model.SesionId" class="kro-btn kro-btn-outline">Ver resumen</a>
+        }
+    </div>
+</div>
 
-                @if (finalizada)
-                {
-                    <span class="badge bg-secondary">
-                        @(ejercicio.Completado ? "Completado" : "No completado")
-                    </span>
-                }
-                else
-                {
-                    <form asp-action="CambiarEjercicio" method="post">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="sesionId" value="@Model.SesionId" />
-                        <input type="hidden" name="ejercicioId" value="@ejercicio.EjercicioId" />
-                        @* con un bool, Razor escribía value="value" (o quitaba el atributo)
-                           y el servidor siempre recibía false. Se envía como texto. *@
-                        <input type="hidden" name="completado"
-                               value="@((!ejercicio.Completado) ? "true" : "false")" />
+<style>
+    .ses-aviso {
+        background: #EFF6FF;
+        color: #1E3A8A;
+        border-left: 4px solid #2563EB;
+        padding: 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+    }
 
-                        <button type="submit"
-                                class="kro-btn @(ejercicio.Completado ? "kro-btn-secondary" : "kro-btn-primary")">
-                            @(ejercicio.Completado ? "Desmarcar ejercicio" : "Marcar como completado")
-                        </button>
-                    </form>
-                }
-            </div>
+    .ses-resumen {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+
+    .ses-progreso-texto {
+        margin: 8px 0 0;
+        color: #374151;
+    }
+
+    .ses-porcentaje {
+        font-size: 32px;
+        font-weight: 700;
+        color: var(--kro-red);
+    }
+
+    .ses-barra {
+        height: 12px;
+        background: #F3F4F6;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .ses-barra-relleno {
+        height: 100%;
+        background: var(--kro-red);
+        border-radius: 999px;
+        transition: width 0.3s ease;
+    }
+
+    .ses-lista {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .ses-item {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 0;
+        border-bottom: 1px solid #E5E7EB;
+    }
+
+        .ses-item:last-child {
+            border-bottom: none;
+        }
+
+    .ses-check {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid #D1D5DB;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #FFFFFF;
+        flex-shrink: 0;
+    }
+
+    .ses-hecho .ses-check {
+        background: #16A34A;
+        border-color: #16A34A;
+    }
+
+    .ses-hecho .ses-info strong {
+        text-decoration: line-through;
+        color: #6B7280;
+    }
+
+    .ses-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .ses-detalle {
+        font-size: 13px;
+        color: #6B7280;
+    }
+
+    .ses-pie {
+        margin-top: 20px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+    }
+
+    .ses-finalizada {
+        margin: 0;
+        color: #166534;
+    }
+
+    @@media (max-width: 600px) {
+        .ses-item {
+            flex-wrap: wrap;
+        }
+
+        .ses-accion {
+            width: 100%;
+            padding-left: 42px;
         }
     }
-
-    @if (!finalizada)
-    {
-        <form asp-action="FinalizarSesion" method="post"
-              onsubmit="return confirm('¿Deseás finalizar esta sesión? Ya no podrás modificar sus ejercicios.');">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.SesionId" />
-            <button type="submit" class="kro-btn kro-btn-primary">
-                Finalizar sesión
-            </button>
-        </form>
-    }
-    else
-    {
-        <div class="alert alert-success">
-            La sesión fue finalizada y quedó registrada en tu historial.
-        </div>
-        <a asp-action="Detalle" asp-route-id="@Model.SesionId"
-           class="kro-btn kro-btn-secondary">Ver resumen</a>
-    }
-</div>
-
-<div class="mt-3">
-    <a asp-action="Index" class="kro-btn kro-btn-secondary">
-        Volver a mi rutina
-    </a>
-</div>
+</style>

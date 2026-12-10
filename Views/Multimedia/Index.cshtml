@@ -14,6 +14,8 @@
     Consulte y gestione el material audiovisual asociado a los ejercicios del gimnasio.
 </p>
 
+<partial name="_Mensajes" />
+
 <!-- ACCIÓN PRINCIPAL -->
 <div class="kro-actions"
      style="display:flex; flex-wrap:wrap; align-items:stretch; gap:10px; margin-bottom:24px;">
@@ -21,7 +23,6 @@
     <a asp-action="CrearEjercicio"
        class="kro-btn kro-btn-primary"
        style="display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; box-sizing:border-box;">
-        <span>➕</span>
         Crear nuevo ejercicio
     </a>
 </div>
@@ -86,7 +87,6 @@
             <button type="submit"
                     class="kro-btn kro-btn-secondary"
                     style="display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:130px; min-height:42px; box-sizing:border-box;">
-                <span>🔍</span>
                 Filtrar
             </button>
 
@@ -108,7 +108,7 @@
     </div>
 
     <div class="kro-table-container">
-        <table class="kro-table">
+        <table data-paginar class="kro-table">
 
             <thead>
                 <tr>
@@ -185,7 +185,6 @@
                                        class="kro-btn kro-btn-small kro-btn-outline"
                                        title="Ver galería multimedia"
                                        style="display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; box-sizing:border-box; white-space:nowrap;">
-                                        <span>👁️</span>
                                         Ver
                                     </a>
 
@@ -194,9 +193,22 @@
                                        class="kro-btn kro-btn-small kro-btn-primary"
                                        title="Adjuntar archivos multimedia"
                                        style="display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; box-sizing:border-box; white-space:nowrap;">
-                                        <span>➕</span>
                                         Adjuntar
                                     </a>
+
+                                    <form asp-action="EliminarEjercicio"
+                                          asp-route-id="@ej.EjercicioId"
+                                          method="post"
+                                          style="display:inline;"
+                                          data-confirmar="¿Eliminar este ejercicio y sus archivos? Esta acción no se puede deshacer.">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="kro-btn kro-btn-small kro-btn-alert-outline"
+                                                title="Eliminar ejercicio"
+                                                style="display:inline-flex; align-items:center; justify-content:center; min-height:36px; box-sizing:border-box; white-space:nowrap;">
+                                            Eliminar
+                                        </button>
+                                    </form>
 
                                 </div>
                             </td>

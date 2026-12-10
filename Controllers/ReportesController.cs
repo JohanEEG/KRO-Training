@@ -191,6 +191,7 @@ namespace KRO_Training_Performance.Controllers
                     .ToListAsync(cancellationToken);
 
                 var generadas = 0;
+                var nivelesPorCliente = new Dictionary<int, string>();
                 foreach (var cliente in clientes)
                 {
                     var historial = asistencias
@@ -219,6 +220,7 @@ namespace KRO_Training_Performance.Controllers
                         Fecha = DateTime.Now
                     };
                     _context.PrediccionDesercions.Add(prediccion);
+                    nivelesPorCliente[cliente.UsuarioId] = nivel;
                     await _context.SaveChangesAsync(cancellationToken);
 
                     if (configuracion.AlertasDesercionActivas && nivel == "ALTO")
@@ -233,15 +235,36 @@ namespace KRO_Training_Performance.Controllers
                     }
                 }
 
+                // Sincroniza las alertas pendientes con la evaluación más reciente:
+                // si el cliente ya no está en riesgo alto, la alerta se marca como resuelta.
+                var alertasPendientes = await _context.AlertasDesercion
+                    .Where(a => a.Estado == AlertaDesercionService.EstadoPendiente)
+                    .ToListAsync(cancellationToken);
+
+                var resueltas = 0;
+                foreach (var alerta in alertasPendientes)
+                {
+                    if (!nivelesPorCliente.TryGetValue(alerta.ClienteId, out var nivelActual) || nivelActual != "ALTO")
+                    {
+                        alerta.Estado = AlertaDesercionService.EstadoResuelta;
+                        resueltas++;
+                    }
+                }
+
+                if (resueltas > 0)
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+
                 await _auditoriaService.RegistrarAsync(
                     administradorId.Value,
                     "EVALUAR_DESERCION",
                     "Reportes",
-                    $"Se evaluó el riesgo de deserción de {clientes.Count} cliente(s). Alertas nuevas: {generadas}.",
+                    $"Se evaluó el riesgo de deserción de {clientes.Count} cliente(s). Alertas nuevas: {generadas}. Alertas resueltas: {resueltas}.",
                     "EXITOSA",
                     cancellationToken);
 
-                TempData["ExitoDesercion"] = $"Evaluación completada. Se generaron {generadas} alerta(s) nuevas.";
+                TempData["ExitoDesercion"] = $"Evaluación completada. Se generaron {generadas} alerta(s) nuevas y se resolvieron {resueltas}.";
             }
             catch (Exception ex) when (ex is DbUpdateException || ex is InvalidOperationException)
             {

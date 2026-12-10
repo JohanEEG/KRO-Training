@@ -140,10 +140,9 @@ namespace KRO_Training_Performance.Controllers
                 return View(model);
             }
 
-            // Un entrenador nuevo recibe su parte de los clientes.
-            var reasignados = rol.Nombre == "ENTRENADOR"
-                ? await EntrenadorHelper.ReasignarClientesAsync(_context)
-                : 0;
+            // Un entrenador nuevo NO cambia las asignaciones de los clientes existentes:
+            // el administrador asigna clientes a cada entrenador desde Clientes.
+            const int reasignados = 0;
 
             TempData["MensajeExito"] =
                 "El colaborador fue registrado correctamente." + MensajeReasignacion(reasignados);
@@ -306,10 +305,10 @@ namespace KRO_Training_Performance.Controllers
                 return View(model);
             }
 
-            // Si entra o sale un entrenador, se reparten de nuevo los clientes.
-            var reasignados = rolAnterior != rol.Nombre &&
-                              (rolAnterior == "ENTRENADOR" || rol.Nombre == "ENTRENADOR")
-                ? await EntrenadorHelper.ReasignarClientesAsync(_context)
+            // Un entrenador nuevo no mueve a ningún cliente. Si un entrenador deja de serlo,
+            // solo sus clientes (que quedan sin entrenador) pasan al entrenador con menos carga.
+            var reasignados = rolAnterior == "ENTRENADOR" && rol.Nombre != "ENTRENADOR"
+                ? await EntrenadorHelper.AsignarClientesSinEntrenadorAsync(_context)
                 : 0;
 
             TempData["MensajeExito"] =
@@ -467,7 +466,8 @@ namespace KRO_Training_Performance.Controllers
             var esEntrenador = await _context.Usuarios
                 .AnyAsync(u => u.UsuarioId == usuarioId && u.Rol.Nombre == "ENTRENADOR");
 
-            return esEntrenador ? await EntrenadorHelper.ReasignarClientesAsync(_context) : 0;
+            // Solo se reasignan los clientes que quedan sin entrenador activo (los de este entrenador dado de baja).
+            return esEntrenador ? await EntrenadorHelper.AsignarClientesSinEntrenadorAsync(_context) : 0;
         }
 
         private static string MensajeReasignacion(int reasignados) =>
