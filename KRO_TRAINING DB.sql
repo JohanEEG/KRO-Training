@@ -1608,3 +1608,35 @@ IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_PLAN_MEMBRE
 GO
 PRINT 'Bloque 2026-12 aplicado.';
 GO
+
+/* ==========================================================================
+   Cambios 2026-12 (parte 2): PLAN SEMANAL DE RUTINAS. Bloque IDEMPOTENTE.
+   Seleccionar TODO este bloque (desde este comentario hasta el ultimo GO) y
+   ejecutarlo en SSMS sobre la base KRO_Training. No contiene DROP ni USE.
+   Crea la tabla RUTINA_SEMANAL: que rutina le toca a cada cliente cada dia
+   (1 = lunes ... 7 = domingo). rutina_id NULL = dia de descanso.
+   ========================================================================== */
+
+IF OBJECT_ID(N'dbo.RUTINA_SEMANAL', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RUTINA_SEMANAL
+    (
+        cliente_id           INT NOT NULL,
+        dia_semana           TINYINT NOT NULL,
+        rutina_id            INT NULL,
+        entrenador_id        INT NOT NULL,
+        fecha_actualizacion  DATETIME2 NOT NULL CONSTRAINT DF_RUTINA_SEMANAL_fecha DEFAULT (SYSDATETIME()),
+        CONSTRAINT PK_RUTINA_SEMANAL PRIMARY KEY (cliente_id, dia_semana),
+        CONSTRAINT CK_RUTINA_SEMANAL_DIA CHECK (dia_semana BETWEEN 1 AND 7),
+        CONSTRAINT FK_RUTINA_SEMANAL_CLIENTE FOREIGN KEY (cliente_id) REFERENCES dbo.CLIENTE (usuario_id),
+        -- Si se elimina la rutina, ese dia queda como descanso.
+        CONSTRAINT FK_RUTINA_SEMANAL_RUTINA FOREIGN KEY (rutina_id) REFERENCES dbo.RUTINA (rutina_id) ON DELETE SET NULL,
+        CONSTRAINT FK_RUTINA_SEMANAL_ENTRENADOR FOREIGN KEY (entrenador_id) REFERENCES dbo.ENTRENADOR (usuario_id)
+    );
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_RUTINA_SEMANAL_RUTINA' AND object_id = OBJECT_ID(N'dbo.RUTINA_SEMANAL'))
+    CREATE INDEX IX_RUTINA_SEMANAL_RUTINA ON dbo.RUTINA_SEMANAL (rutina_id);
+GO
+PRINT 'Bloque 2026-12 (parte 2, plan semanal) aplicado.';
+GO
